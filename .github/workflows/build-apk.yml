@@ -57,20 +57,7 @@ jobs:
           fi
           mkdir -p android/app/src/main/java/com/inkpad/notes
           cp capacitor-plugins/LocalNetworkPlugin.java android/app/src/main/java/com/inkpad/notes/LocalNetworkPlugin.java
-          cat << 'EOF' > android/app/src/main/java/com/inkpad/notes/MainActivity.java
-package com.inkpad.notes;
-
-import android.os.Bundle;
-import com.getcapacitor.BridgeActivity;
-
-public class MainActivity extends BridgeActivity {
-    @Override
-    public void onCreate(Bundle savedInstanceState) {
-        registerPlugin(LocalNetworkPlugin.class);
-        super.onCreate(savedInstanceState);
-    }
-}
-EOF
+          cp capacitor-plugins/MainActivity.java android/app/src/main/java/com/inkpad/notes/MainActivity.java
           if ! grep -q "ACCESS_WIFI_STATE" android/app/src/main/AndroidManifest.xml; then
             sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />|' android/app/src/main/AndroidManifest.xml
           fi
