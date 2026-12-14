@@ -47,6 +47,7 @@ import { PrivateSafeAuthDialog } from '../components/PrivateSafeAuthDialog';
 interface NoteEditorScreenProps {
   noteId: number;
   initialType?: NoteType;
+  initialNotebookId?: number | null;
   onBack: () => void;
   onOpenHistory: (savedNoteId: number) => void;
   onOpenInfo: (note: Note) => void;
@@ -56,6 +57,7 @@ interface NoteEditorScreenProps {
 export function NoteEditorScreen({
   noteId,
   initialType = 'TEXT',
+  initialNotebookId = null,
   onBack,
   onOpenHistory,
   onOpenInfo,
@@ -170,7 +172,7 @@ export function NoteEditorScreen({
           // Keep default
         }
       }
-    } else if (noteId === 0) {
+    } else if (noteId === 0 && currentNoteId === 0) {
       const randomPalette = ['#EDE7F6', '#E3F2FD', '#E8F5E9', '#FFF3E0', '#FCE4EC'];
       const defaultColor =
         settings.defaultNoteColorMode === 'CHOOSE_COLOR'
@@ -180,13 +182,23 @@ export function NoteEditorScreen({
           : randomPalette[Math.floor(Math.random() * randomPalette.length)];
       setColorHex(defaultColor);
       setNoteType(initialType);
+      if (initialNotebookId) {
+        const nb = allNotebooks.find((item) => item.id === initialNotebookId);
+        if (nb) {
+          setNotebookId(nb.id);
+          setNotebookName(nb.name);
+        }
+      } else {
+        setNotebookId(null);
+        setNotebookName('Uncategorized');
+      }
       if (initialType === 'CHECKLIST') {
         setChecklistItems([
           { id: crypto.randomUUID(), text: '', isChecked: false, indentLevel: 0 },
         ]);
       }
     }
-  }, [existingNote?.id, noteId, initialType]);
+  }, [existingNote?.id, noteId, currentNoteId, initialType, initialNotebookId, allNotebooks]);
 
   const buildNotePayload = (): Partial<Note> & { id?: number } => {
     const derivedType: NoteType =

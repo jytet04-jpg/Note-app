@@ -66,6 +66,7 @@ export interface Note {
   tableDataJson: string | null;
   fontName: string | null;
   fontSizeSp: number | null;
+  linkedNoteIds?: number[];
 }
 
 export interface Notebook {
@@ -130,6 +131,7 @@ export interface AppSettings {
 
 export type NavSection =
   | 'ALL_NOTES'
+  | 'MIND_MAP'
   | 'NOTEBOOKS'
   | 'MANAGE_NOTEBOOKS'
   | 'TAGS'

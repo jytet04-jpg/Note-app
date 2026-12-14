@@ -13,6 +13,7 @@ import {
   List,
   Menu,
   Mic,
+  Network,
   Paintbrush,
   Paperclip,
   Plus,
@@ -81,6 +82,7 @@ export function AllNotesScreen({
     moveNoteToTrash,
     saveNote,
     toggleArchiveNote,
+    selectSection,
     emitToast,
   } = useNotes();
 
@@ -100,6 +102,10 @@ export function AllNotesScreen({
   }, [showCreateMenu]);
 
   const accent = settings.accentColorHex || '#7C4DFF';
+  const activeNotebook =
+    filterState.selectedNotebookId !== null
+      ? allNotebooks.find((nb) => nb.id === filterState.selectedNotebookId) ?? null
+      : null;
 
   const handleShareNote = async (note: Note) => {
     const shareText = `${note.title || 'Untitled Note'}\n\n${note.content}`;
@@ -153,6 +159,16 @@ export function AllNotesScreen({
               </button>
             )}
           </div>
+
+          <button
+            type="button"
+            onClick={() => selectSection('MIND_MAP')}
+            className="rounded-xl border border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] p-2.5 text-[#673AB7] dark:text-[#D1C4E9] hover:bg-[#F3EEF9] dark:hover:bg-[#1E1835] transition-colors shrink-0"
+            title="Mind Map Visualization"
+            aria-label="Mind Map Visualization"
+          >
+            <Network className="h-4 w-4" />
+          </button>
 
           <button
             type="button"
@@ -312,18 +328,28 @@ export function AllNotesScreen({
               <FilePlus2 className="h-8 w-8" />
             </div>
             <h2 className="font-display text-lg font-bold text-[#1C1833] dark:text-[#F0EBF9]">
-              {filterState.searchQuery ||
-              filterState.selectedNotebookId !== null ||
-              filterState.selectedTag !== null ||
-              filterState.selectedType !== null
+              {activeNotebook &&
+              !filterState.searchQuery &&
+              filterState.selectedTag === null &&
+              filterState.selectedType === null
+                ? `No notes in "${activeNotebook.name}" yet`
+                : filterState.searchQuery ||
+                  filterState.selectedNotebookId !== null ||
+                  filterState.selectedTag !== null ||
+                  filterState.selectedType !== null
                 ? 'No matching notes'
                 : 'No notes yet'}
             </h2>
             <p className="mt-1.5 max-w-sm text-sm text-[#4A4458] dark:text-[#C8C0DD]">
-              {filterState.searchQuery ||
-              filterState.selectedNotebookId !== null ||
-              filterState.selectedTag !== null ||
-              filterState.selectedType !== null
+              {activeNotebook &&
+              !filterState.searchQuery &&
+              filterState.selectedTag === null &&
+              filterState.selectedType === null
+                ? `Notes you create here will be added directly to "${activeNotebook.name}".`
+                : filterState.searchQuery ||
+                  filterState.selectedNotebookId !== null ||
+                  filterState.selectedTag !== null ||
+                  filterState.selectedType !== null
                 ? 'Try clearing your search or active filters to see all notes.'
                 : 'Create your first text note, checklist, sketch, or smart card in LS Notes.'}
             </p>
@@ -334,7 +360,9 @@ export function AllNotesScreen({
               className="mt-5 flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:opacity-95"
             >
               <Plus className="h-4 w-4" />
-              <span>Create First Note</span>
+              <span>
+                {activeNotebook ? `Create Note in ${activeNotebook.name}` : 'Create First Note'}
+              </span>
             </button>
           </div>
         ) : filterState.viewMode === 'GRID' ? (

@@ -18,10 +18,12 @@ import { ImportExportScreen } from './screens/ImportExportScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { NoteEditorScreen } from './screens/NoteEditorScreen';
 import { NoteHistoryScreen } from './screens/NoteHistoryScreen';
+import { MindMapScreen } from './screens/MindMapScreen';
 
 function AppShell() {
   const {
     currentSection,
+    filterState,
     rawNotes,
     toastMessage,
     dismissToast,
@@ -31,18 +33,21 @@ function AppShell() {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [activeNoteIdForEdit, setActiveNoteIdForEdit] = useState<number | null>(null);
   const [activeNewNoteType, setActiveNewNoteType] = useState<NoteType>('TEXT');
+  const [activeNewNoteNotebookId, setActiveNewNoteNotebookId] = useState<number | null>(null);
   const [activeNoteIdForHistory, setActiveNoteIdForHistory] = useState<number | null>(null);
   const [selectedNoteForInfo, setSelectedNoteForInfo] = useState<Note | null>(null);
   const [selectedNoteForExport, setSelectedNoteForExport] = useState<Note | null>(null);
 
   const openEditorForNote = (noteId: number) => {
     setActiveNoteIdForHistory(null);
+    setActiveNewNoteNotebookId(null);
     setActiveNoteIdForEdit(noteId);
   };
 
-  const openEditorForNewNote = (type: NoteType) => {
+  const openEditorForNewNote = (type: NoteType, notebookId: number | null = null) => {
     setActiveNoteIdForHistory(null);
     setActiveNewNoteType(type);
+    setActiveNewNoteNotebookId(notebookId);
     setActiveNoteIdForEdit(0);
   };
 
@@ -69,6 +74,7 @@ function AppShell() {
         <NoteEditorScreen
           noteId={activeNoteIdForEdit}
           initialType={activeNewNoteType}
+          initialNotebookId={activeNewNoteNotebookId}
           onBack={() => setActiveNoteIdForEdit(null)}
           onOpenHistory={(savedNoteId) => {
             setActiveNoteIdForEdit(savedNoteId);
@@ -93,7 +99,15 @@ function AppShell() {
         return (
           <AllNotesScreen
             {...commonProps}
+            onCreateNote={(t) => openEditorForNewNote(t, filterState.selectedNotebookId)}
+          />
+        );
+      case 'MIND_MAP':
+        return (
+          <MindMapScreen
+            onNoteClick={openEditorForNote}
             onCreateNote={openEditorForNewNote}
+            onOpenDrawer={() => setMobileDrawerOpen(true)}
           />
         );
       case 'NOTEBOOKS':

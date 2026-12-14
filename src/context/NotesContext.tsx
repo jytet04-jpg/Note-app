@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -33,6 +34,7 @@ import {
   buildMigrationSampleMarkdown,
   parseContentToNotes,
 } from '../services/importService';
+import { buildSampleMindMapData } from '../utils/mindMapLayout';
 
 interface NotesContextValue {
   settings: AppSettings;
@@ -95,6 +97,11 @@ interface NotesContextValue {
   importFiles: (files: FileList | File[], targetNotebookName?: string) => Promise<number>;
   importLocalNotes: (sourceType: string, targetNotebookName: string, count: number) => number;
   restoreFullBackupJson: (jsonString: string) => number;
+  seedSampleMindMapWorkspace: () => void;
+  linkNotes: (noteIdA: number, noteIdB: number) => void;
+  unlinkNotes: (noteIdA: number, noteIdB: number) => void;
+  moveNoteToNotebook: (noteId: number, notebookId: number | null) => void;
+  addSubItemToNote: (noteId: number, text: string) => void;
 }
 
 const NotesContext = createContext<NotesContextValue | null>(null);
@@ -104,6 +111,12 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
     const loaded = loadDatabaseState();
     return purgeOldTrashFromState(loaded, 30);
   });
+  const nextIdRef = useRef<number>(db.nextId);
+  useEffect(() => {
+    if (db.nextId > nextIdRef.current) {
+      nextIdRef.current = db.nextId;
+    }
+  }, [db.nextId]);
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
   const [currentSection, setCurrentSection] = useState<NavSection>('ALL_NOTES');
   const [filterState, setFilterState] = useState<FilterState>(() => ({
@@ -285,15 +298,16 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
   );
 
   const saveNote = useCallback((noteInput: Partial<Note> & { id?: number }): number => {
-    let savedId = noteInput.id || 0;
+    const isCreating = !noteInput.id || noteInput.id === 0;
+    const allocatedId = isCreating ? nextIdRef.current++ : (noteInput.id as number);
     setDb((prev) => {
       const now = Date.now();
       let nextState = prev;
       let finalNote: Note;
 
-      if (!noteInput.id || noteInput.id === 0) {
-        const newId = prev.nextId;
-        savedId = newId;
+      if (isCreating) {
+        const newId = Math.max(allocatedId, prev.nextId);
+        nextIdRef.current = Math.max(nextIdRef.current, newId + 1);
         finalNote = {
           id: newId,
           title: noteInput.title ?? '',
@@ -318,11 +332,12 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
           tableDataJson: noteInput.tableDataJson ?? null,
           fontName: noteInput.fontName ?? null,
           fontSizeSp: noteInput.fontSizeSp ?? null,
+          linkedNoteIds: noteInput.linkedNoteIds ?? [],
         };
         nextState = {
           ...prev,
           notes: [finalNote, ...prev.notes],
-          nextId: newId + 1,
+          nextId: Math.max(prev.nextId + 1, newId + 1),
         };
       } else {
         const existing = prev.notes.find((n) => n.id === noteInput.id);
@@ -375,7 +390,7 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
 
       return nextState;
     });
-    return savedId;
+    return allocatedId;
   }, []);
 
   const togglePinNote = useCallback(
@@ -547,9 +562,10 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
 
   const createNotebook = useCallback(
     (name: string, colorHex: string): number => {
-      let createdId = 0;
+      const allocatedId = nextIdRef.current++;
       setDb((prev) => {
-        createdId = prev.nextId;
+        const createdId = Math.max(allocatedId, prev.nextId);
+        nextIdRef.current = Math.max(nextIdRef.current, createdId + 1);
         const nb: Notebook = {
           id: createdId,
           name: name.trim(),
@@ -562,11 +578,11 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
         return {
           ...prev,
           notebooks: [...prev.notebooks, nb],
-          nextId: createdId + 1,
+          nextId: Math.max(prev.nextId + 1, createdId + 1),
         };
       });
       emitToast(`Notebook '${name.trim()}' created`);
-      return createdId;
+      return allocatedId;
     },
     [emitToast]
   );
@@ -941,6 +957,217 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
     [emitToast, ingestParsedNotes]
   );
 
+  const seedSampleMindMapWorkspace = useCallback(() => {
+    const sampleGroups = buildSampleMindMapData();
+    setDb((prev) => {
+      let nextId = prev.nextId;
+      const now = Date.now();
+      const createdNotebooks: Notebook[] = [];
+      const createdNotes: Note[] = [];
+      const existingTagNames = new Set(prev.tags.map((t) => t.name.toLowerCase()));
+      const createdTags: Tag[] = [];
+
+      sampleGroups.forEach((group, gIdx) => {
+        const existingNb = prev.notebooks.find(
+          (nb) => nb.name.toLowerCase() === group.notebookName.toLowerCase()
+        );
+        const nbId = existingNb ? existingNb.id : nextId++;
+        if (!existingNb) {
+          createdNotebooks.push({
+            id: nbId,
+            name: group.notebookName,
+            colorHex: group.notebookColor,
+            iconName: 'folder',
+            coverStyle: 'abstract_gradient',
+            orderIndex: prev.notebooks.length + gIdx,
+            createdTimestamp: now,
+          });
+        }
+
+        group.notes.forEach((item) => {
+          const noteId = nextId++;
+          createdNotes.push({
+            id: noteId,
+            title: item.title,
+            content: item.content,
+            type: item.type,
+            notebookId: nbId,
+            notebookName: group.notebookName,
+            tagsCsv: item.tagsCsv,
+            colorHex: '#FFFFFF',
+            isPinned: false,
+            isFavorite: false,
+            isArchived: false,
+            isPrivate: false,
+            isInTrash: false,
+            trashedTimestamp: 0,
+            createdTimestamp: now,
+            updatedTimestamp: now,
+            checklistJson: item.checklist ? JSON.stringify(item.checklist) : '[]',
+            attachmentsJson: '[]',
+            sketchPath: null,
+            smartCardMetaJson: null,
+            tableDataJson: null,
+            fontName: null,
+            fontSizeSp: null,
+          });
+
+          item.tagsCsv.split(',').forEach((rawTag) => {
+            const clean = rawTag.trim();
+            if (clean && !existingTagNames.has(clean.toLowerCase())) {
+              existingTagNames.add(clean.toLowerCase());
+              createdTags.push({
+                id: nextId++,
+                name: clean,
+                colorHex: group.notebookColor,
+                noteCount: 1,
+              });
+            }
+          });
+        });
+      });
+
+      return {
+        ...prev,
+        notebooks: [...prev.notebooks, ...createdNotebooks],
+        notes: [...createdNotes, ...prev.notes],
+        tags: [...prev.tags, ...createdTags],
+        nextId,
+      };
+    });
+    emitToast('Sample mind map workspace created');
+  }, [emitToast]);
+
+  const linkNotes = useCallback(
+    (noteIdA: number, noteIdB: number) => {
+      if (!noteIdA || !noteIdB || noteIdA === noteIdB) return;
+      setDb((prev) => ({
+        ...prev,
+        notes: prev.notes.map((n) => {
+          if (n.id === noteIdA) {
+            const existing = n.linkedNoteIds || [];
+            if (existing.includes(noteIdB)) return n;
+            return {
+              ...n,
+              linkedNoteIds: [...existing, noteIdB],
+              updatedTimestamp: Date.now(),
+            };
+          }
+          if (n.id === noteIdB) {
+            const existing = n.linkedNoteIds || [];
+            if (existing.includes(noteIdA)) return n;
+            return {
+              ...n,
+              linkedNoteIds: [...existing, noteIdA],
+              updatedTimestamp: Date.now(),
+            };
+          }
+          return n;
+        }),
+      }));
+      emitToast('Notes connected on Mind Map');
+    },
+    [emitToast]
+  );
+
+  const unlinkNotes = useCallback(
+    (noteIdA: number, noteIdB: number) => {
+      setDb((prev) => ({
+        ...prev,
+        notes: prev.notes.map((n) => {
+          if (n.id === noteIdA) {
+            return {
+              ...n,
+              linkedNoteIds: (n.linkedNoteIds || []).filter((id) => id !== noteIdB),
+              updatedTimestamp: Date.now(),
+            };
+          }
+          if (n.id === noteIdB) {
+            return {
+              ...n,
+              linkedNoteIds: (n.linkedNoteIds || []).filter((id) => id !== noteIdA),
+              updatedTimestamp: Date.now(),
+            };
+          }
+          return n;
+        }),
+      }));
+      emitToast('Connection removed');
+    },
+    [emitToast]
+  );
+
+  const moveNoteToNotebook = useCallback(
+    (noteId: number, notebookId: number | null) => {
+      setDb((prev) => {
+        const nb =
+          notebookId !== null
+            ? prev.notebooks.find((item) => item.id === notebookId)
+            : null;
+        const nextNotebookName = nb ? nb.name : 'Uncategorized';
+        const nextNotebookId = nb ? nb.id : null;
+        return {
+          ...prev,
+          notes: prev.notes.map((n) =>
+            n.id === noteId
+              ? {
+                  ...n,
+                  notebookId: nextNotebookId,
+                  notebookName: nextNotebookName,
+                  updatedTimestamp: Date.now(),
+                }
+              : n
+          ),
+        };
+      });
+      emitToast('Note moved to branch');
+    },
+    [emitToast]
+  );
+
+  const addSubItemToNote = useCallback(
+    (noteId: number, text: string) => {
+      const clean = text.trim();
+      if (!clean) return;
+      setDb((prev) => ({
+        ...prev,
+        notes: prev.notes.map((n) => {
+          if (n.id !== noteId) return n;
+          if (n.type === 'CHECKLIST') {
+            let list: { id: string; text: string; isChecked: boolean; indentLevel: number }[] = [];
+            try {
+              const parsed = JSON.parse(n.checklistJson || '[]');
+              if (Array.isArray(parsed)) list = parsed;
+            } catch {
+              list = [];
+            }
+            list.push({
+              id: crypto.randomUUID(),
+              text: clean,
+              isChecked: false,
+              indentLevel: 0,
+            });
+            return {
+              ...n,
+              checklistJson: JSON.stringify(list),
+              updatedTimestamp: Date.now(),
+            };
+          }
+          const nextContent = n.content.trim()
+            ? `${n.content.trimEnd()}\n- ${clean}`
+            : `- ${clean}`;
+          return {
+            ...n,
+            content: nextContent,
+            updatedTimestamp: Date.now(),
+          };
+        }),
+      }));
+      emitToast('Sub-item added to note');
+    },
+    [emitToast]
+  );
+
   const value: NotesContextValue = {
     settings,
     isDarkTheme,
@@ -1006,6 +1233,11 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
     importFiles,
     importLocalNotes,
     restoreFullBackupJson,
+    seedSampleMindMapWorkspace,
+    linkNotes,
+    unlinkNotes,
+    moveNoteToNotebook,
+    addSubItemToNote,
   };
 
   return <NotesContext.Provider value={value}>{children}</NotesContext.Provider>;

@@ -5,6 +5,7 @@ import {
   Download,
   FileText,
   Folder,
+  Network,
   NotebookPen,
   Pin,
   Settings,
@@ -34,6 +35,8 @@ export function Sidebar({ mobileOpen, onCloseMobile, onNavigate }: SidebarProps)
     allNotebooks,
     allTags,
     settings,
+    setNotebookFilter,
+    setTagFilter,
   } = useNotes();
 
   const accent = settings.accentColorHex || '#7C4DFF';
@@ -45,6 +48,7 @@ export function Sidebar({ mobileOpen, onCloseMobile, onNavigate }: SidebarProps)
     count?: number;
   }[] = [
     { id: 'ALL_NOTES', label: 'All Notes', icon: FileText, count: rawNotes.length },
+    { id: 'MIND_MAP', label: 'Mind Map', icon: Network },
     { id: 'NOTEBOOKS', label: 'Notebooks & Folders', icon: Folder, count: allNotebooks.length },
     { id: 'TAGS', label: 'Tags & Labels', icon: Tag, count: allTags.length },
     { id: 'PINNED', label: 'Pinned Notes', icon: Pin, count: pinnedNotes.length },
@@ -64,6 +68,10 @@ export function Sidebar({ mobileOpen, onCloseMobile, onNavigate }: SidebarProps)
   ];
 
   const handleSelect = (id: NavSection) => {
+    if (id === 'ALL_NOTES') {
+      setNotebookFilter(null);
+      setTagFilter(null);
+    }
     selectSection(id);
     onNavigate?.();
     onCloseMobile();
