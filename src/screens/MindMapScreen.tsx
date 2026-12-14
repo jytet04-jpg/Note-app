@@ -1288,13 +1288,15 @@ export function MindMapScreen({
 
           {/* Connect Mode Banner */}
           {isConnectMode && hasAnyData && (
-            <div className="pointer-events-auto absolute left-1/2 top-4 -translate-x-1/2 flex items-center gap-3 rounded-xl border border-[#38BDF8]/50 bg-[#0F172A]/95 px-4 py-2 text-xs font-medium text-[#E0F2FE] shadow-lg">
-              <Link2 className="h-4 w-4 text-[#38BDF8] shrink-0" />
-              <span>
-                {connectSourceNoteId === null
-                  ? 'Step 1: Click any Note node to start a connection'
-                  : 'Step 2: Click another Note to link them, or a Notebook branch to move'}
-              </span>
+            <div className="pointer-events-auto absolute left-1/2 top-3 sm:top-4 -translate-x-1/2 w-[calc(100%-1.5rem)] sm:w-auto max-w-lg flex items-center justify-between gap-2 sm:gap-3 rounded-xl border border-[#38BDF8]/50 bg-[#0F172A]/95 px-3 sm:px-4 py-2 text-xs font-medium text-[#E0F2FE] shadow-lg">
+              <div className="flex items-center gap-2 min-w-0">
+                <Link2 className="h-4 w-4 text-[#38BDF8] shrink-0" />
+                <span className="leading-snug">
+                  {connectSourceNoteId === null
+                    ? 'Step 1: Click any Note node to start a connection'
+                    : 'Step 2: Click another Note to link them, or a Notebook branch to move'}
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -1302,7 +1304,7 @@ export function MindMapScreen({
                   setConnectSourceNoteId(null);
                   setCursorGraphPos(null);
                 }}
-                className="rounded-lg bg-white/10 px-2 py-1 text-[11px] font-semibold hover:bg-white/20"
+                className="shrink-0 rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-semibold hover:bg-white/20"
               >
                 Done
               </button>
@@ -1312,7 +1314,7 @@ export function MindMapScreen({
           {/* Bottom-Left Canvas Zoom & Tree Controls */}
           {hasAnyData && (
             <div
-              className={`pointer-events-auto absolute bottom-4 left-4 flex items-center gap-1 rounded-xl border p-1.5 shadow-lg ${
+              className={`pointer-events-auto absolute bottom-3 left-3 sm:bottom-4 sm:left-4 max-w-[calc(100vw-1.5rem)] flex flex-wrap items-center gap-1 rounded-xl border p-1 sm:p-1.5 shadow-lg ${
                 useDarkCanvas
                   ? 'border-[#2D3748] bg-[#141B29]/95 text-[#E2E8F0]'
                   : 'border-[#E0D7F4] bg-white/95 text-[#1C1833]'
@@ -1377,7 +1379,7 @@ export function MindMapScreen({
           {/* Bottom-Right Selected Node Inspector */}
           {selectedNode && hasAnyData && (
             <div
-              className={`pointer-events-auto absolute bottom-4 right-4 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border p-4 shadow-xl ${
+              className={`pointer-events-auto absolute bottom-16 left-3 right-3 sm:left-auto sm:bottom-4 sm:right-4 sm:w-80 max-h-[55vh] overflow-y-auto rounded-2xl border p-4 shadow-xl ${
                 useDarkCanvas
                   ? 'border-[#2D3748] bg-[#141B29]/95 text-[#F1F5F9]'
                   : 'border-[#E0D7F4] bg-white/95 text-[#1C1833]'

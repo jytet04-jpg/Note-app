@@ -26,24 +26,24 @@ export function TagsScreen({ onTagClick, onOpenDrawer }: TagsScreenProps) {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center justify-between gap-4 border-b border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] px-4 sm:px-6 py-4">
-        <div className="flex items-center gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] px-4 sm:px-6 py-3.5 sm:py-4">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onOpenDrawer}
-            className="lg:hidden rounded-xl p-2 hover:bg-black/5 dark:hover:bg-white/10"
+            className="lg:hidden rounded-xl p-2 hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
             aria-label="Open menu"
           >
             <Menu className="h-5 w-5" />
           </button>
-          <h1 className="font-display text-xl font-bold">Tags & Labels</h1>
+          <h1 className="font-display text-lg sm:text-xl font-bold truncate">Tags & Labels</h1>
         </div>
 
         <button
           type="button"
           onClick={() => setShowCreateDialog(true)}
           style={{ backgroundColor: accent }}
-          className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white whitespace-nowrap"
+          className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0"
         >
           <Plus className="h-4 w-4" />
           <span>New Tag</span>

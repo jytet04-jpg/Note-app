@@ -128,31 +128,31 @@ export function AllNotesScreen({
   return (
     <div className="flex h-full flex-col">
       {/* Top Bar & Search / Filter Controls */}
-      <header className="sticky top-0 z-20 border-b border-[#E0D7F4] dark:border-[#362F4A] bg-[#F8F6FC]/95 dark:bg-[#0F0C1B]/95 backdrop-blur-sm px-4 sm:px-6 py-3.5">
-        <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-20 border-b border-[#E0D7F4] dark:border-[#362F4A] bg-[#F8F6FC]/95 dark:bg-[#0F0C1B]/95 backdrop-blur-sm px-3 sm:px-6 py-3 sm:py-3.5">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={onOpenDrawer}
-            className="lg:hidden rounded-xl p-2 text-[#1C1833] dark:text-[#F0EBF9] hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
+            className="lg:hidden order-1 rounded-xl p-2 text-[#1C1833] dark:text-[#F0EBF9] hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
             aria-label="Open navigation"
           >
             <Menu className="h-5 w-5" />
           </button>
 
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#4A4458] dark:text-[#C8C0DD]" />
+          <div className="relative order-2 flex-1 min-w-[130px]">
+            <Search className="pointer-events-none absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#4A4458] dark:text-[#C8C0DD]" />
             <input
               type="text"
               value={filterState.searchQuery}
               onChange={(e) => updateSearchQuery(e.target.value)}
-              placeholder="Search title, text, tags, folders..."
-              className="w-full rounded-full border border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] pl-10 pr-9 py-2 text-sm text-[#1C1833] dark:text-[#F0EBF9] placeholder:text-[#4A4458]/60 dark:placeholder:text-[#C8C0DD]/60 focus:border-[#7C4DFF] focus:outline-none"
+              placeholder="Search notes..."
+              className="w-full rounded-full border border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] pl-9 sm:pl-10 pr-8 py-2 text-sm text-[#1C1833] dark:text-[#F0EBF9] placeholder:text-[#4A4458]/60 dark:placeholder:text-[#C8C0DD]/60 focus:border-[#7C4DFF] focus:outline-none"
             />
             {filterState.searchQuery && (
               <button
                 type="button"
                 onClick={() => updateSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-[#4A4458] dark:text-[#C8C0DD] hover:bg-black/5 dark:hover:bg-white/10"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-[#4A4458] dark:text-[#C8C0DD] hover:bg-black/5 dark:hover:bg-white/10"
                 aria-label="Clear search"
               >
                 <X className="h-4 w-4" />
@@ -160,57 +160,59 @@ export function AllNotesScreen({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => selectSection('MIND_MAP')}
-            className="rounded-xl border border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] p-2.5 text-[#673AB7] dark:text-[#D1C4E9] hover:bg-[#F3EEF9] dark:hover:bg-[#1E1835] transition-colors shrink-0"
-            title="Mind Map Visualization"
-            aria-label="Mind Map Visualization"
-          >
-            <Network className="h-4 w-4" />
-          </button>
+          <div className="order-4 sm:order-3 flex w-full sm:w-auto items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => selectSection('MIND_MAP')}
+              className="rounded-xl border border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] p-2 sm:p-2.5 text-[#673AB7] dark:text-[#D1C4E9] hover:bg-[#F3EEF9] dark:hover:bg-[#1E1835] transition-colors shrink-0"
+              title="Mind Map Visualization"
+              aria-label="Mind Map Visualization"
+            >
+              <Network className="h-4 w-4" />
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setShowStatsDialog(true)}
-            className="rounded-xl border border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] p-2.5 text-[#673AB7] dark:text-[#D1C4E9] hover:bg-[#F3EEF9] dark:hover:bg-[#1E1835] transition-colors shrink-0"
-            title="Note Statistics"
-            aria-label="Note Statistics"
-          >
-            <BarChart3 className="h-4 w-4" />
-          </button>
+            <button
+              type="button"
+              onClick={() => setShowStatsDialog(true)}
+              className="rounded-xl border border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] p-2 sm:p-2.5 text-[#673AB7] dark:text-[#D1C4E9] hover:bg-[#F3EEF9] dark:hover:bg-[#1E1835] transition-colors shrink-0"
+              title="Note Statistics"
+              aria-label="Note Statistics"
+            >
+              <BarChart3 className="h-4 w-4" />
+            </button>
 
-          <button
-            type="button"
-            onClick={toggleViewMode}
-            className="rounded-xl border border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] p-2.5 text-[#1C1833] dark:text-[#F0EBF9] hover:bg-[#F3EEF9] dark:hover:bg-[#1E1835] transition-colors shrink-0"
-            title={
-              filterState.viewMode === 'GRID'
-                ? 'Switch to List View'
-                : 'Switch to Grid View'
-            }
-            aria-label="Toggle Grid/List View"
-          >
-            {filterState.viewMode === 'GRID' ? (
-              <List className="h-4 w-4" />
-            ) : (
-              <Grid2x2 className="h-4 w-4" />
-            )}
-          </button>
+            <button
+              type="button"
+              onClick={toggleViewMode}
+              className="rounded-xl border border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] p-2 sm:p-2.5 text-[#1C1833] dark:text-[#F0EBF9] hover:bg-[#F3EEF9] dark:hover:bg-[#1E1835] transition-colors shrink-0"
+              title={
+                filterState.viewMode === 'GRID'
+                  ? 'Switch to List View'
+                  : 'Switch to Grid View'
+              }
+              aria-label="Toggle Grid/List View"
+            >
+              {filterState.viewMode === 'GRID' ? (
+                <List className="h-4 w-4" />
+              ) : (
+                <Grid2x2 className="h-4 w-4" />
+              )}
+            </button>
+          </div>
 
-          <div className="relative shrink-0" ref={createMenuRef}>
+          <div className="relative order-3 sm:order-4 shrink-0" ref={createMenuRef}>
             <button
               type="button"
               onClick={() => setShowCreateMenu((v) => !v)}
               style={{ backgroundColor: accent }}
-              className="flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:opacity-95 transition-opacity whitespace-nowrap"
+              className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs sm:px-4 sm:py-2.5 sm:text-sm font-semibold text-white shadow-sm hover:opacity-95 transition-opacity whitespace-nowrap"
             >
               <Plus className="h-4 w-4" />
               <span>New Note</span>
             </button>
 
             {showCreateMenu && (
-              <div className="absolute right-0 top-12 z-30 w-56 rounded-2xl border border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#1E1835] py-1.5 shadow-xl text-sm text-[#1C1833] dark:text-[#F0EBF9]">
+              <div className="absolute right-0 top-11 sm:top-12 z-30 w-56 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#1E1835] py-1.5 shadow-xl text-sm text-[#1C1833] dark:text-[#F0EBF9]">
                 {CREATE_OPTIONS.map((opt) => {
                   const Icon = opt.icon;
                   return (
@@ -234,14 +236,14 @@ export function AllNotesScreen({
         </div>
 
         {/* Filter Bar */}
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="mt-2.5 sm:mt-3 flex flex-wrap items-center gap-2">
           <select
             value={filterState.selectedNotebookId ?? ''}
             onChange={(e) =>
               setNotebookFilter(e.target.value ? Number(e.target.value) : null)
             }
             aria-label="Filter by notebook"
-            className="rounded-lg border border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] px-3 py-1.5 text-xs font-medium text-[#1C1833] dark:text-[#F0EBF9] focus:border-[#7C4DFF] focus:outline-none"
+            className="max-w-full min-w-0 rounded-lg border border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] px-2.5 sm:px-3 py-1.5 text-xs font-medium text-[#1C1833] dark:text-[#F0EBF9] focus:border-[#7C4DFF] focus:outline-none"
           >
             <option value="">All Notebooks</option>
             {allNotebooks.map((nb) => (
@@ -256,7 +258,7 @@ export function AllNotesScreen({
               value={filterState.selectedTag ?? ''}
               onChange={(e) => setTagFilter(e.target.value || null)}
               aria-label="Filter by tag"
-              className="rounded-lg border border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] px-3 py-1.5 text-xs font-medium text-[#1C1833] dark:text-[#F0EBF9] focus:border-[#7C4DFF] focus:outline-none"
+              className="max-w-full min-w-0 rounded-lg border border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] px-2.5 sm:px-3 py-1.5 text-xs font-medium text-[#1C1833] dark:text-[#F0EBF9] focus:border-[#7C4DFF] focus:outline-none"
             >
               <option value="">All Tags</option>
               {allTags.map((tag) => (
@@ -273,7 +275,7 @@ export function AllNotesScreen({
               setTypeFilter((e.target.value as NoteType) || null)
             }
             aria-label="Filter by note type"
-            className="rounded-lg border border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] px-3 py-1.5 text-xs font-medium text-[#1C1833] dark:text-[#F0EBF9] focus:border-[#7C4DFF] focus:outline-none"
+            className="max-w-full min-w-0 rounded-lg border border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] px-2.5 sm:px-3 py-1.5 text-xs font-medium text-[#1C1833] dark:text-[#F0EBF9] focus:border-[#7C4DFF] focus:outline-none"
           >
             <option value="">All Types</option>
             {(Object.keys(NOTE_TYPE_LABELS) as NoteType[]).map((t) => (

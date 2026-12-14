@@ -155,7 +155,7 @@ function AppShell() {
   };
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#F8F6FC] dark:bg-[#0F0C1B] text-[#1C1833] dark:text-[#F0EBF9]">
+    <div className="flex h-screen h-dvh overflow-hidden bg-[#F8F6FC] dark:bg-[#0F0C1B] text-[#1C1833] dark:text-[#F0EBF9]">
       <Sidebar
         mobileOpen={mobileDrawerOpen}
         onCloseMobile={() => setMobileDrawerOpen(false)}

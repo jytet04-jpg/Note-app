@@ -62,21 +62,21 @@ export function PrivateSafeScreen({
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center justify-between gap-3 border-b border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] px-4 sm:px-6 py-4">
-        <div className="flex items-center gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] px-4 sm:px-6 py-3.5 sm:py-4">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onOpenDrawer}
-            className="lg:hidden rounded-xl p-2 hover:bg-black/5 dark:hover:bg-white/10"
+            className="lg:hidden rounded-xl p-2 hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
             aria-label="Open menu"
           >
             <Menu className="h-5 w-5" />
           </button>
-          <div className="flex items-center gap-2">
-            <Shield className="h-5 w-5 text-[#7C4DFF]" />
-            <h1 className="font-display text-xl font-bold">PrivateSafe</h1>
+          <div className="flex items-center gap-2 min-w-0">
+            <Shield className="h-5 w-5 text-[#7C4DFF] shrink-0" />
+            <h1 className="font-display text-lg sm:text-xl font-bold truncate">PrivateSafe</h1>
             {isPrivateSafeUnlocked && (
-              <span className="ml-1 text-xs font-medium text-[#4A4458] dark:text-[#C8C0DD] tabular-nums">
+              <span className="ml-1 text-xs font-medium text-[#4A4458] dark:text-[#C8C0DD] tabular-nums shrink-0">
                 · {privateNotes.length} {privateNotes.length === 1 ? 'note' : 'notes'}
               </span>
             )}
@@ -87,7 +87,7 @@ export function PrivateSafeScreen({
           <button
             type="button"
             onClick={lockPrivateSafe}
-            className="flex items-center gap-1.5 rounded-xl border border-[#E0D7F4] dark:border-[#362F4A] px-3.5 py-2 text-xs font-semibold text-[#1C1833] dark:text-[#F0EBF9] hover:bg-[#F3EEF9] dark:hover:bg-[#1E1835] transition-colors"
+            className="flex items-center gap-1.5 rounded-xl border border-[#E0D7F4] dark:border-[#362F4A] px-3.5 py-2 text-xs font-semibold text-[#1C1833] dark:text-[#F0EBF9] hover:bg-[#F3EEF9] dark:hover:bg-[#1E1835] transition-colors shrink-0"
           >
             <Lock className="h-3.5 w-3.5" />
             <span>Lock Vault</span>
@@ -97,7 +97,7 @@ export function PrivateSafeScreen({
             type="button"
             onClick={() => setShowAuthDialog(true)}
             style={{ backgroundColor: accent }}
-            className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white shadow-sm hover:opacity-95 transition-opacity"
+            className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white shadow-sm hover:opacity-95 transition-opacity shrink-0"
           >
             <LockOpen className="h-3.5 w-3.5" />
             <span>{hasPasscode ? 'Unlock Vault' : 'Set Passcode'}</span>

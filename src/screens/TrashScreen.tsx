@@ -34,21 +34,21 @@ export function TrashScreen({ onOpenDrawer }: TrashScreenProps) {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center justify-between gap-3 border-b border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] px-4 sm:px-6 py-4">
-        <div className="flex items-center gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] px-4 sm:px-6 py-3.5 sm:py-4">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onOpenDrawer}
-            className="lg:hidden rounded-xl p-2 hover:bg-black/5 dark:hover:bg-white/10"
+            className="lg:hidden rounded-xl p-2 hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
             aria-label="Open menu"
           >
             <Menu className="h-5 w-5" />
           </button>
-          <div className="flex items-center gap-2">
-            <Trash2 className="h-5 w-5 text-[#7C4DFF]" />
-            <h1 className="font-display text-xl font-bold">Trash Bin</h1>
+          <div className="flex items-center gap-2 min-w-0">
+            <Trash2 className="h-5 w-5 text-[#7C4DFF] shrink-0" />
+            <h1 className="font-display text-lg sm:text-xl font-bold truncate">Trash Bin</h1>
             {trashNotes.length > 0 && (
-              <span className="ml-1 text-xs font-medium text-[#4A4458] dark:text-[#C8C0DD] tabular-nums">
+              <span className="ml-1 text-xs font-medium text-[#4A4458] dark:text-[#C8C0DD] tabular-nums shrink-0">
                 · {trashNotes.length} {trashNotes.length === 1 ? 'note' : 'notes'}
               </span>
             )}
@@ -59,7 +59,7 @@ export function TrashScreen({ onOpenDrawer }: TrashScreenProps) {
           <button
             type="button"
             onClick={() => setConfirmEmptyOpen(true)}
-            className="flex items-center gap-1.5 rounded-xl border border-red-300 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-3.5 py-2 text-xs font-semibold text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-950/70 transition-colors"
+            className="flex items-center gap-1.5 rounded-xl border border-red-300 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-3.5 py-2 text-xs font-semibold text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-950/70 transition-colors shrink-0"
           >
             <Trash2 className="h-3.5 w-3.5" />
             <span>Empty Trash</span>

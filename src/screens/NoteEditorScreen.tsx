@@ -364,23 +364,23 @@ export function NoteEditorScreen({
       className="flex h-full flex-col text-[#1C1833] dark:text-[#F0EBF9] transition-colors"
     >
       {/* Top App Bar */}
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 dark:border-white/10 px-4 py-3">
-        <div className="flex items-center gap-2 min-w-0">
+      <header className="relative flex flex-wrap items-center justify-between gap-2 border-b border-black/10 dark:border-white/10 px-3 sm:px-4 py-2.5 sm:py-3">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <button
             type="button"
             onClick={handleBack}
-            className="rounded-xl p-2 hover:bg-black/5 dark:hover:bg-white/10"
+            className="rounded-xl p-2 hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
             title="Save and Back"
             aria-label="Save and Back"
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
-          <span className="font-display text-sm font-semibold truncate max-w-[200px] sm:max-w-xs">
+          <span className="font-display text-sm font-semibold truncate">
             {title.trim() || 'New Note'}
           </span>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex w-full sm:w-auto flex-wrap items-center justify-between sm:justify-end gap-1">
           <button
             type="button"
             onClick={() => setIsPinned((v) => !v)}
@@ -405,7 +405,7 @@ export function NoteEditorScreen({
             />
           </button>
 
-          <div className="relative">
+          <div className="sm:relative">
             <button
               type="button"
               onClick={() => setShowColorMenu((v) => !v)}
@@ -415,25 +415,32 @@ export function NoteEditorScreen({
               <Palette className="h-4 w-4" />
             </button>
             {showColorMenu && (
-              <div className="absolute right-0 top-10 z-30 grid grid-cols-5 gap-2 rounded-xl border border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#1E1835] p-3 shadow-xl w-48">
-                {NOTE_COLORS_LIGHT.map((swatch) => (
-                  <button
-                    key={swatch.hex}
-                    type="button"
-                    onClick={() => {
-                      setColorHex(swatch.hex);
-                      setShowColorMenu(false);
-                    }}
-                    style={{ backgroundColor: swatch.hex }}
-                    className={`h-7 w-7 rounded-full border ${
-                      colorHex.toUpperCase() === swatch.hex
-                        ? 'ring-2 ring-[#7C4DFF] border-[#7C4DFF]'
-                        : 'border-black/15'
-                    }`}
-                    title={swatch.name}
-                  />
-                ))}
-              </div>
+              <>
+                <div
+                  className="fixed inset-0 z-20"
+                  onClick={() => setShowColorMenu(false)}
+                  aria-hidden="true"
+                />
+                <div className="absolute left-3 right-3 top-full mt-1.5 mx-auto w-fit max-w-[calc(100vw-1.5rem)] sm:left-auto sm:right-0 sm:top-10 sm:mt-0 sm:w-48 z-30 grid grid-cols-5 gap-2 rounded-xl border border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#1E1835] p-3 shadow-xl">
+                  {NOTE_COLORS_LIGHT.map((swatch) => (
+                    <button
+                      key={swatch.hex}
+                      type="button"
+                      onClick={() => {
+                        setColorHex(swatch.hex);
+                        setShowColorMenu(false);
+                      }}
+                      style={{ backgroundColor: swatch.hex }}
+                      className={`h-7 w-7 rounded-full border ${
+                        colorHex.toUpperCase() === swatch.hex
+                          ? 'ring-2 ring-[#7C4DFF] border-[#7C4DFF]'
+                          : 'border-black/15'
+                      }`}
+                      title={swatch.name}
+                    />
+                  ))}
+                </div>
+              </>
             )}
           </div>
 
@@ -497,9 +504,9 @@ export function NoteEditorScreen({
       </header>
 
       {/* Metadata Controls Row */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-black/10 dark:border-white/10 px-4 sm:px-6 py-2.5 text-xs">
-        <label className="flex items-center gap-1.5 rounded-lg border border-black/10 dark:border-white/15 bg-white/60 dark:bg-black/20 px-2.5 py-1.5">
-          <Folder className="h-3.5 w-3.5 text-[#7C4DFF]" />
+      <div className="flex flex-wrap items-center gap-2 border-b border-black/10 dark:border-white/10 px-3 sm:px-6 py-2.5 text-xs">
+        <label className="flex items-center gap-1.5 rounded-lg border border-black/10 dark:border-white/15 bg-white/60 dark:bg-black/20 px-2.5 py-1.5 max-w-full min-w-0">
+          <Folder className="h-3.5 w-3.5 text-[#7C4DFF] shrink-0" />
           <select
             value={notebookId ?? ''}
             onChange={(e) => {
@@ -508,7 +515,7 @@ export function NoteEditorScreen({
               const found = allNotebooks.find((n) => n.id === id);
               setNotebookName(found ? found.name : 'Uncategorized');
             }}
-            className="bg-transparent font-medium focus:outline-none"
+            className="bg-transparent font-medium focus:outline-none max-w-[140px] sm:max-w-[200px] truncate"
           >
             <option value="" className="text-black">
               Uncategorized
@@ -533,7 +540,7 @@ export function NoteEditorScreen({
             }
           }}
           aria-label="Note type"
-          className="rounded-lg border border-black/10 dark:border-white/15 bg-white/60 dark:bg-black/20 px-2.5 py-1.5 font-medium focus:outline-none"
+          className="max-w-full rounded-lg border border-black/10 dark:border-white/15 bg-white/60 dark:bg-black/20 px-2.5 py-1.5 font-medium focus:outline-none"
         >
           {(Object.keys(NOTE_TYPE_LABELS) as NoteType[]).map((t) => (
             <option key={t} value={t} className="text-black">
@@ -542,14 +549,14 @@ export function NoteEditorScreen({
           ))}
         </select>
 
-        <div className="flex items-center gap-1.5 rounded-lg border border-black/10 dark:border-white/15 bg-white/60 dark:bg-black/20 px-2.5 py-1.5 flex-1 min-w-[160px] max-w-xs">
+        <div className="flex items-center gap-1.5 rounded-lg border border-black/10 dark:border-white/15 bg-white/60 dark:bg-black/20 px-2.5 py-1.5 flex-1 min-w-[140px] max-w-full sm:max-w-xs">
           <TagIcon className="h-3.5 w-3.5 text-[#7C4DFF] shrink-0" />
           <input
             type="text"
             value={tagsCsv}
             onChange={(e) => setTagsCsv(e.target.value)}
             placeholder="Tags (comma-separated)..."
-            className="w-full bg-transparent focus:outline-none placeholder:text-[#4A4458]/60 dark:placeholder:text-[#C8C0DD]/60"
+            className="w-full min-w-0 bg-transparent focus:outline-none placeholder:text-[#4A4458]/60 dark:placeholder:text-[#C8C0DD]/60"
           />
         </div>
 
@@ -560,7 +567,7 @@ export function NoteEditorScreen({
             setIsPrivate(next);
             emitToast(next ? 'Moved to PrivateSafe' : 'Removed from PrivateSafe');
           }}
-          className={`ml-auto flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-semibold transition-colors ${
+          className={`ml-auto shrink-0 flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-semibold transition-colors ${
             isPrivate
               ? 'border-[#7C4DFF] bg-[#EDE7F6] dark:bg-[#282046] text-[#311B92] dark:text-[#EDE7F6]'
               : 'border-black/10 dark:border-white/15 bg-white/60 dark:bg-black/20'

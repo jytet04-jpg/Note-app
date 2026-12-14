@@ -57,18 +57,18 @@ export function NoteHistoryScreen({
 
   return (
     <div className="flex h-full flex-col bg-[#F8F6FC] dark:bg-[#0F0C1B] text-[#1C1833] dark:text-[#F0EBF9]">
-      <header className="flex items-center justify-between gap-4 border-b border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] px-4 sm:px-6 py-3.5">
-        <div className="flex items-center gap-3 min-w-0">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] px-4 sm:px-6 py-3.5">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
           <button
             type="button"
             onClick={onBack}
-            className="rounded-xl p-2 hover:bg-black/5 dark:hover:bg-white/10"
+            className="rounded-xl p-2 hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
             aria-label="Back"
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
           <div className="min-w-0">
-            <h1 className="font-display text-lg font-bold">Note History Timeline</h1>
+            <h1 className="font-display text-base sm:text-lg font-bold truncate">Note History Timeline</h1>
             {note && (
               <p className="text-xs text-[#4A4458] dark:text-[#C8C0DD] truncate">
                 {note.title || 'Untitled Note'}
@@ -81,7 +81,7 @@ export function NoteHistoryScreen({
           <button
             type="button"
             onClick={() => saveManualHistorySnapshot(note, 'Manual Snapshot')}
-            className="flex items-center gap-2 rounded-xl bg-[#673AB7] hover:bg-[#5E35B1] px-4 py-2 text-xs font-semibold text-white shrink-0"
+            className="flex items-center gap-2 rounded-xl bg-[#673AB7] hover:bg-[#5E35B1] px-3.5 sm:px-4 py-2 text-xs font-semibold text-white shrink-0"
           >
             <BookmarkPlus className="h-4 w-4" />
             <span>Save Snapshot</span>

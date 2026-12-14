@@ -62,23 +62,23 @@ export function ManageNotebooksScreen({ onBack }: ManageNotebooksScreenProps) {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center justify-between gap-4 border-b border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] px-4 sm:px-6 py-4">
-        <div className="flex items-center gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E0D7F4] dark:border-[#362F4A] bg-white dark:bg-[#18132B] px-4 sm:px-6 py-3.5 sm:py-4">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onBack}
-            className="rounded-xl p-2 hover:bg-black/5 dark:hover:bg-white/10"
+            className="rounded-xl p-2 hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
             aria-label="Back"
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
-          <h1 className="font-display text-xl font-bold">Manage Notebooks & Folders</h1>
+          <h1 className="font-display text-lg sm:text-xl font-bold truncate">Manage Notebooks & Folders</h1>
         </div>
 
         <button
           type="button"
           onClick={() => setShowCreateDialog(true)}
-          className="flex items-center gap-1.5 rounded-xl bg-[#673AB7] hover:bg-[#5E35B1] px-4 py-2 text-xs font-semibold text-white whitespace-nowrap"
+          className="flex items-center gap-1.5 rounded-xl bg-[#673AB7] hover:bg-[#5E35B1] px-4 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0"
         >
           <Plus className="h-4 w-4" />
           <span>New Notebook</span>
