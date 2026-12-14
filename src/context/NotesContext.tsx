@@ -35,6 +35,19 @@ import {
   parseContentToNotes,
 } from '../services/importService';
 import { buildSampleMindMapData } from '../utils/mindMapLayout';
+import {
+  fetchLanMode,
+  getCapacitorLanPlugin,
+  LanStatus,
+  loginLan,
+  logoutLan,
+  pullLanWorkspace,
+  pushLanWorkspace,
+  revokeAllLanSessions,
+  startLanServer,
+  stopLanServer,
+  updateLanPassword,
+} from '../services/lanShareService';
 
 interface NotesContextValue {
   settings: AppSettings;
@@ -102,6 +115,21 @@ interface NotesContextValue {
   unlinkNotes: (noteIdA: number, noteIdB: number) => void;
   moveNoteToNotebook: (noteId: number, notebookId: number | null) => void;
   addSubItemToNote: (noteId: number, text: string) => void;
+  lanModeReady: boolean;
+  isLanClient: boolean;
+  lanClientUnlocked: boolean;
+  lanStatus: LanStatus | null;
+  lanAuthenticated: boolean;
+  lanLastSyncedAt: number | null;
+  refreshLanStatus: () => Promise<void>;
+  unlockLanClient: (password: string) => Promise<void>;
+  lockLanClient: () => Promise<void>;
+  unlockHostLanControls: (password: string) => Promise<void>;
+  startHostLanServer: (password: string, port: number) => Promise<void>;
+  stopHostLanServer: () => Promise<void>;
+  changeHostLanPassword: (newPassword: string) => Promise<void>;
+  revokeAllLanClients: () => Promise<void>;
+  syncLanNow: () => Promise<void>;
 }
 
 const NotesContext = createContext<NotesContextValue | null>(null);
@@ -133,10 +161,24 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
     typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
   );
 
-  // Sync database state to localStorage
+  // Local Network (LAN) sharing & sync state (Bearer token strictly kept in memory only)
+  const [lanModeReady, setLanModeReady] = useState(false);
+  const [isLanClient, setIsLanClient] = useState(false);
+  const [lanClientUnlocked, setLanClientUnlocked] = useState(false);
+  const [lanStatus, setLanStatus] = useState<LanStatus | null>(null);
+  const [lanToken, setLanToken] = useState<string | null>(null);
+  const [lanLastSyncedAt, setLanLastSyncedAt] = useState<number | null>(null);
+  const lastLanVersionRef = useRef<number>(0);
+  const skipNextLanPushRef = useRef<boolean>(false);
+  const dbRef = useRef<DatabaseState>(db);
+  dbRef.current = db;
+
+  // Sync database state to localStorage ONLY on host (never write host notes into remote LAN client storage)
   useEffect(() => {
-    saveDatabaseState(db);
-  }, [db]);
+    if (lanModeReady && !isLanClient) {
+      saveDatabaseState(db);
+    }
+  }, [db, lanModeReady, isLanClient]);
 
   // Listen to OS color scheme
   useEffect(() => {
@@ -1168,6 +1210,226 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
     [emitToast]
   );
 
+  const emitToastRef = useRef(emitToast);
+  emitToastRef.current = emitToast;
+
+  const refreshLanStatus = useCallback(async () => {
+    try {
+      const status = await fetchLanMode(lanToken);
+      setLanStatus(status);
+      setIsLanClient(status.isLanClient);
+      if (status.isLanClient && !lanToken) {
+        setLanClientUnlocked(false);
+        setDb({ notes: [], notebooks: [], tags: [], history: [], nextId: 1 });
+      }
+      if (!status.isLanClient && status.hostAuthenticated) {
+        lastLanVersionRef.current = Math.max(
+          lastLanVersionRef.current,
+          status.workspaceVersion || 0
+        );
+      }
+    } catch {
+      setIsLanClient(false);
+      setLanStatus(null);
+    } finally {
+      setLanModeReady(true);
+    }
+  }, [lanToken]);
+
+  // Initial LAN mode detection on startup
+  useEffect(() => {
+    void refreshLanStatus();
+  }, [refreshLanStatus]);
+
+  // Android Capacitor native listener for incoming remote LAN workspace updates
+  useEffect(() => {
+    const cap = getCapacitorLanPlugin();
+    if (!cap?.addListener) return;
+    let removeFn: (() => Promise<void>) | null = null;
+    void cap
+      .addListener('workspaceUpdated', (data) => {
+        try {
+          const parsed = JSON.parse(data.workspaceJson) as DatabaseState;
+          if (parsed && Array.isArray(parsed.notes)) {
+            skipNextLanPushRef.current = true;
+            lastLanVersionRef.current = data.version;
+            setDb(parsed);
+            setLanLastSyncedAt(Date.now());
+          }
+        } catch {
+          // Ignore malformed payload
+        }
+      })
+      .then((handle) => {
+        removeFn = handle.remove;
+      });
+    return () => {
+      if (removeFn) void removeFn();
+    };
+  }, []);
+
+  // Periodic polling for bidirectional sync while LAN sharing is active
+  useEffect(() => {
+    const activeSync =
+      (isLanClient && lanClientUnlocked && Boolean(lanToken)) ||
+      (!isLanClient && Boolean(lanStatus?.serverRunning) && Boolean(lanToken));
+
+    if (!activeSync || !lanToken) return;
+
+    const timer = window.setInterval(async () => {
+      try {
+        const status = await fetchLanMode(lanToken);
+        setLanStatus(status);
+        if (status.workspaceVersion > lastLanVersionRef.current) {
+          if (isLanClient || !getCapacitorLanPlugin()) {
+            const pulled = await pullLanWorkspace(lanToken);
+            if (pulled.version > lastLanVersionRef.current && pulled.workspace) {
+              skipNextLanPushRef.current = true;
+              lastLanVersionRef.current = pulled.version;
+              setDb(pulled.workspace);
+              setLanLastSyncedAt(Date.now());
+            }
+          }
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : '';
+        if (msg.includes('401') || msg.toLowerCase().includes('authentication')) {
+          setLanToken(null);
+          if (isLanClient) {
+            setLanClientUnlocked(false);
+            setDb({ notes: [], notebooks: [], tags: [], history: [], nextId: 1 });
+            emitToastRef.current('Local network session disconnected');
+          }
+        }
+      }
+    }, 3000);
+
+    return () => window.clearInterval(timer);
+  }, [isLanClient, lanClientUnlocked, lanStatus?.serverRunning, lanToken]);
+
+  // Debounced push of local workspace edits to LAN server
+  useEffect(() => {
+    const canPush =
+      (isLanClient && lanClientUnlocked && Boolean(lanToken)) ||
+      (!isLanClient && Boolean(lanStatus?.serverRunning) && Boolean(lanToken));
+
+    if (!canPush || !lanToken) return;
+    if (skipNextLanPushRef.current) {
+      skipNextLanPushRef.current = false;
+      return;
+    }
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await pushLanWorkspace(dbRef.current, lanToken);
+        lastLanVersionRef.current = Math.max(lastLanVersionRef.current, res.version);
+        setLanLastSyncedAt(Date.now());
+      } catch {
+        // Ignore transient sync error
+      }
+    }, 350);
+
+    return () => window.clearTimeout(timer);
+  }, [db, isLanClient, lanClientUnlocked, lanStatus?.serverRunning, lanToken]);
+
+  const unlockLanClient = useCallback(async (password: string) => {
+    const res = await loginLan(password);
+    setLanToken(res.token);
+    if (res.workspace) {
+      skipNextLanPushRef.current = true;
+      setDb(res.workspace);
+    }
+    lastLanVersionRef.current = res.version || 1;
+    setLanClientUnlocked(true);
+    setLanLastSyncedAt(Date.now());
+    const status = await fetchLanMode(res.token).catch(() => null);
+    if (status) setLanStatus(status);
+  }, []);
+
+  const lockLanClient = useCallback(async () => {
+    if (lanToken) {
+      await logoutLan(lanToken);
+    }
+    setLanToken(null);
+    setLanClientUnlocked(false);
+    setDb({ notes: [], notebooks: [], tags: [], history: [], nextId: 1 });
+  }, [lanToken]);
+
+  const unlockHostLanControls = useCallback(async (password: string) => {
+    const res = await loginLan(password);
+    setLanToken(res.token);
+    lastLanVersionRef.current = res.version || 1;
+    const status = await fetchLanMode(res.token);
+    setLanStatus(status);
+    emitToast('Local network controls unlocked');
+  }, [emitToast]);
+
+  const startHostLanServer = useCallback(
+    async (password: string, port: number) => {
+      const { status, token } = await startLanServer({
+        password,
+        port,
+        workspace: dbRef.current,
+        token: lanToken,
+      });
+      if (token) setLanToken(token);
+      setLanStatus(status);
+      lastLanVersionRef.current = status.workspaceVersion || 1;
+      setLanLastSyncedAt(Date.now());
+      emitToast(`Local network server started on port ${status.port}`);
+    },
+    [lanToken, emitToast]
+  );
+
+  const stopHostLanServer = useCallback(async () => {
+    const tokenToUse = lanToken || (getCapacitorLanPlugin() ? 'native-host' : '');
+    if (!tokenToUse) {
+      throw new Error('Unlock local network controls first');
+    }
+    const status = await stopLanServer(tokenToUse);
+    setLanStatus(status);
+    if (!status.envLocked) {
+      setLanToken(null);
+    }
+    emitToast('Local network server stopped');
+  }, [lanToken, emitToast]);
+
+  const changeHostLanPassword = useCallback(
+    async (newPassword: string) => {
+      const tokenToUse = lanToken || (getCapacitorLanPlugin() ? 'native-host' : '');
+      if (!tokenToUse) {
+        throw new Error('Unlock local network controls first');
+      }
+      await updateLanPassword(newPassword, tokenToUse);
+      const status = await fetchLanMode(tokenToUse);
+      setLanStatus(status);
+      emitToast('Local network password updated & old devices disconnected');
+    },
+    [lanToken, emitToast]
+  );
+
+  const revokeAllLanClients = useCallback(async () => {
+    const tokenToUse = lanToken || (getCapacitorLanPlugin() ? 'native-host' : '');
+    if (!tokenToUse) {
+      throw new Error('Unlock local network controls first');
+    }
+    await revokeAllLanSessions(tokenToUse);
+    const status = await fetchLanMode(tokenToUse);
+    setLanStatus(status);
+    emitToast('All remote devices disconnected');
+  }, [lanToken, emitToast]);
+
+  const syncLanNow = useCallback(async () => {
+    const tokenToUse = lanToken || (getCapacitorLanPlugin() ? 'native-host' : '');
+    if (!tokenToUse) return;
+    const res = await pushLanWorkspace(dbRef.current, tokenToUse);
+    lastLanVersionRef.current = Math.max(lastLanVersionRef.current, res.version);
+    setLanLastSyncedAt(Date.now());
+    const status = await fetchLanMode(tokenToUse).catch(() => null);
+    if (status) setLanStatus(status);
+    emitToast('Notes synced on local network');
+  }, [lanToken, emitToast]);
+
   const value: NotesContextValue = {
     settings,
     isDarkTheme,
@@ -1238,6 +1500,21 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
     unlinkNotes,
     moveNoteToNotebook,
     addSubItemToNote,
+    lanModeReady,
+    isLanClient,
+    lanClientUnlocked,
+    lanStatus,
+    lanAuthenticated: Boolean(lanToken) || Boolean(getCapacitorLanPlugin()),
+    lanLastSyncedAt,
+    refreshLanStatus,
+    unlockLanClient,
+    lockLanClient,
+    unlockHostLanControls,
+    startHostLanServer,
+    stopHostLanServer,
+    changeHostLanPassword,
+    revokeAllLanClients,
+    syncLanNow,
   };
 
   return <NotesContext.Provider value={value}>{children}</NotesContext.Provider>;

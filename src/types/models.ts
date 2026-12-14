@@ -141,7 +141,8 @@ export type NavSection =
   | 'PRIVATE_SAFE'
   | 'TRASH'
   | 'SETTINGS'
-  | 'IMPORT_EXPORT';
+  | 'IMPORT_EXPORT'
+  | 'LAN_SHARE';
 
 export type NoteSortCriteria = 'LAST_MODIFIED' | 'TITLE' | 'DATE_CREATED';
 export type SortDirection = 'ASCENDING' | 'DESCENDING';

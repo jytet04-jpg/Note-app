@@ -19,6 +19,8 @@ import { SettingsScreen } from './screens/SettingsScreen';
 import { NoteEditorScreen } from './screens/NoteEditorScreen';
 import { NoteHistoryScreen } from './screens/NoteHistoryScreen';
 import { MindMapScreen } from './screens/MindMapScreen';
+import { LocalNetworkScreen } from './screens/LocalNetworkScreen';
+import { LanAuthGate } from './components/LanAuthGate';
 
 function AppShell() {
   const {
@@ -28,6 +30,9 @@ function AppShell() {
     toastMessage,
     dismissToast,
     selectSection,
+    lanModeReady,
+    isLanClient,
+    lanClientUnlocked,
   } = useNotes();
 
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -144,6 +149,8 @@ function AppShell() {
         return <ImportExportScreen onOpenDrawer={() => setMobileDrawerOpen(true)} />;
       case 'SETTINGS':
         return <SettingsScreen onOpenDrawer={() => setMobileDrawerOpen(true)} />;
+      case 'LAN_SHARE':
+        return <LocalNetworkScreen onOpenDrawer={() => setMobileDrawerOpen(true)} />;
       default:
         return (
           <AllNotesScreen
@@ -153,6 +160,18 @@ function AppShell() {
         );
     }
   };
+
+  if (!lanModeReady) {
+    return (
+      <div className="flex h-screen h-dvh items-center justify-center bg-[#F8F6FC] dark:bg-[#0F0C1B] text-[#1C1833] dark:text-[#F0EBF9]">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#7C4DFF] border-t-transparent" />
+      </div>
+    );
+  }
+
+  if (isLanClient && !lanClientUnlocked) {
+    return <LanAuthGate />;
+  }
 
   return (
     <div className="flex h-screen h-dvh overflow-hidden bg-[#F8F6FC] dark:bg-[#0F0C1B] text-[#1C1833] dark:text-[#F0EBF9]">

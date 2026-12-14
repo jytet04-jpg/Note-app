@@ -11,6 +11,7 @@ import {
   Shield,
   Tag,
   Trash2,
+  Wifi,
   X,
 } from 'lucide-react';
 import { useNotes } from '../context/NotesContext';
@@ -36,6 +37,8 @@ export function Sidebar({ mobileOpen, onCloseMobile, onNavigate }: SidebarProps)
     settings,
     setNotebookFilter,
     setTagFilter,
+    lanStatus,
+    isLanClient,
   } = useNotes();
 
   const accent = settings.accentColorHex || '#7C4DFF';
@@ -61,7 +64,14 @@ export function Sidebar({ mobileOpen, onCloseMobile, onNavigate }: SidebarProps)
     id: NavSection;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
+    badgeDot?: boolean;
   }[] = [
+    {
+      id: 'LAN_SHARE',
+      label: 'Local Network',
+      icon: Wifi,
+      badgeDot: Boolean(lanStatus?.serverRunning) || isLanClient,
+    },
     { id: 'IMPORT_EXPORT', label: 'Import & Export', icon: Download },
     { id: 'SETTINGS', label: 'Settings', icon: Settings },
   ];
@@ -162,6 +172,12 @@ export function Sidebar({ mobileOpen, onCloseMobile, onNavigate }: SidebarProps)
                 <Icon className="h-4 w-4" />
               </span>
               <span className="truncate">{item.label}</span>
+              {item.badgeDot && (
+                <span
+                  className="ml-auto h-2 w-2 rounded-full bg-emerald-500 shrink-0"
+                  aria-label="Active"
+                />
+              )}
             </button>
           );
         })}
