@@ -127,13 +127,13 @@ function buildHtmlDocument(notes: Note[], includeHeader: boolean, includeMetadat
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>LS Notes Export</title>
+<title>InkPad Export</title>
 </head>
 <body style="background:#f8f6fc;color:#1c1833;font-family:system-ui,-apple-system,sans-serif;max-width:860px;margin:40px auto;padding:0 20px;">
 ${
   includeHeader
     ? `<header style="margin-bottom:24px;border-bottom:1px solid #e0d7f4;padding-bottom:12px;">
-         <h1 style="margin:0;color:#673ab7;">LS Notes Collection</h1>
+         <h1 style="margin:0;color:#673ab7;">InkPad Collection</h1>
          <p style="margin:4px 0 0 0;color:#4a4458;font-size:14px;">Exported on ${escapeHtml(
            new Date().toLocaleString()
          )} · ${notes.length} note(s)</p>
@@ -206,7 +206,7 @@ export async function executeExport(options: ExportOptions): Promise<string> {
       const safeName = (note.title || `note_${idx + 1}`).replace(/[^a-zA-Z0-9_-]/g, '_');
       zip.file(`${idx + 1}_${safeName}.md`, buildMarkdownNote(note, includeMetadata));
     });
-    zip.file('ls_notes_backup.json', JSON.stringify({ exportedAt: Date.now(), notes }, null, 2));
+    zip.file('inkpad_backup.json', JSON.stringify({ exportedAt: Date.now(), notes }, null, 2));
     const blob = await zip.generateAsync({ type: 'blob' });
     triggerDownload(blob, finalFilename);
     return finalFilename;
@@ -230,7 +230,7 @@ export async function executeExport(options: ExportOptions): Promise<string> {
   if (includeHeader) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(18);
-    doc.text('LS Notes Collection', margin, y);
+    doc.text('InkPad Collection', margin, y);
     y += 22;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(10);

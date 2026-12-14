@@ -6,7 +6,6 @@ import {
   FileText,
   Folder,
   Network,
-  NotebookPen,
   Pin,
   Settings,
   Shield,
@@ -81,15 +80,14 @@ export function Sidebar({ mobileOpen, onCloseMobile, onNavigate }: SidebarProps)
     <div className="flex h-full flex-col bg-white dark:bg-[#18132B] border-r border-[#E0D7F4] dark:border-[#362F4A] text-[#1C1833] dark:text-[#F0EBF9]">
       <div className="flex items-center justify-between px-5 py-5 border-b border-[#E0D7F4] dark:border-[#362F4A]">
         <div className="flex items-center gap-3 min-w-0">
-          <div
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
-            style={{ backgroundColor: accent }}
-          >
-            <NotebookPen className="h-5 w-5" />
-          </div>
+          <img
+            src="/app-icon.png"
+            alt="InkPad logo"
+            className="h-10 w-10 shrink-0 rounded-xl border border-[#E0D7F4] dark:border-[#362F4A] bg-[#18132B] object-cover shadow-sm"
+          />
           <div className="min-w-0">
             <div className="font-display text-lg font-bold tracking-tight truncate">
-              LS Notes
+              InkPad
             </div>
             <div className="text-xs text-[#4A4458] dark:text-[#C8C0DD] truncate">
               Artistic & Private Workspace

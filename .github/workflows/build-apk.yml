@@ -46,14 +46,18 @@ jobs:
           npm ci || npm install
           npm run build
 
-      - name: Wrap web bundle with Capacitor Android
+      - name: Wrap web bundle with Capacitor Android & apply app icon
         run: |
-          npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/assets
           if [ ! -f capacitor.config.ts ] && [ ! -f capacitor.config.json ]; then
-            npx cap init "LS Notes" "com.lsnotes.app" --web-dir dist
+            npx cap init "InkPad" "com.inkpad.notes" --web-dir dist
           fi
           if [ ! -d android ]; then
             npx cap add android
+          fi
+          npx capacitor-assets generate --android --iconBackgroundColor '#18132B' --iconBackgroundColorDark '#18132B' --splashBackgroundColor '#18132B' --splashBackgroundColorDark '#18132B'
+          if [ -f android/app/src/main/res/values/ic_launcher_background.xml ]; then
+            sed -i 's/#[0-9A-Fa-f]\{6,8\}/#18132B/g' android/app/src/main/res/values/ic_launcher_background.xml
           fi
           npx cap sync android
 
@@ -66,7 +70,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ls-notes-debug-apk
+          name: inkpad-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
 

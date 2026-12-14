@@ -111,7 +111,7 @@ export function AllNotesScreen({
     const shareText = `${note.title || 'Untitled Note'}\n\n${note.content}`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: note.title || 'LS Note', text: shareText });
+        await navigator.share({ title: note.title || 'InkPad Note', text: shareText });
         return;
       } catch {
         // Fall through to clipboard
@@ -133,7 +133,7 @@ export function AllNotesScreen({
           <button
             type="button"
             onClick={onOpenDrawer}
-            className="lg:hidden rounded-xl p-2 text-[#1C1833] dark:text-[#F0EBF9] hover:bg-black/5 dark:hover:bg-white/10"
+            className="lg:hidden rounded-xl p-2 text-[#1C1833] dark:text-[#F0EBF9] hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
             aria-label="Open navigation"
           >
             <Menu className="h-5 w-5" />
@@ -351,7 +351,7 @@ export function AllNotesScreen({
                   filterState.selectedTag !== null ||
                   filterState.selectedType !== null
                 ? 'Try clearing your search or active filters to see all notes.'
-                : 'Create your first text note, checklist, sketch, or smart card in LS Notes.'}
+                : 'Create your first text note, checklist, sketch, or smart card in InkPad.'}
             </p>
             <button
               type="button"

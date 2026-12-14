@@ -29,7 +29,7 @@ const IMPORT_SOURCES = [
   'OneNote Export',
   'Pocket Bookmarks',
   'Zoho Notebook',
-  'LS Notes Backup (.json)',
+  'InkPad Backup (.json)',
 ] as const;
 
 export function ImportExportScreen({ onOpenDrawer }: ImportExportScreenProps) {
@@ -225,7 +225,7 @@ export function ImportExportScreen({ onOpenDrawer }: ImportExportScreenProps) {
                 </div>
                 <div>
                   <h2 className="font-display text-base font-bold">
-                    Restore LS Notes JSON Backup
+                    Restore InkPad JSON Backup
                   </h2>
                   <p className="mt-1 text-sm text-[#4A4458] dark:text-[#C8C0DD]">
                     Restore notes from an exported `.json` backup file without overwriting your existing notebooks.

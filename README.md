@@ -1,6 +1,6 @@
-# LS Notes
+# InkPad
 
-**LS Notes** is an offline-first, artistic, and privacy-focused notes workspace built with **React**, **TypeScript**, **Vite**, and **Tailwind CSS** (rewritten from the original Android Jetpack Compose app).
+**InkPad** is an offline-first, artistic, and privacy-focused notes workspace built with **React**, **TypeScript**, **Vite**, and **Tailwind CSS** (rewritten from the original Android Jetpack Compose app).
 
 All notes, notebooks, tags, sketches, attachments, version snapshots, and PrivateSafe PIN settings persist locally in your browser (`localStorage`), with zero cloud dependencies or telemetry.
 

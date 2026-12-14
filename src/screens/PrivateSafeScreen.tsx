@@ -46,7 +46,7 @@ export function PrivateSafeScreen({
     const shareText = `${note.title || 'Untitled Note'}\n\n${note.content}`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: note.title || 'LS Note', text: shareText });
+        await navigator.share({ title: note.title || 'InkPad Note', text: shareText });
         return;
       } catch {
         // Fallback to clipboard

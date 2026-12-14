@@ -243,10 +243,29 @@ export function MindMapScreen({
     }
   }, [hasAnyData, fitToView]);
 
-  // Active drag state + window-level listeners so dragging NEVER drops
-  const [activeDrag, setActiveDrag] = useState<
+  // Viewport refs for zero-latency pointer & pinch handling
+  const panRef = useRef(pan);
+  panRef.current = pan;
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+
+  const activePointersRef = useRef<
+    Map<number, { clientX: number; clientY: number }>
+  >(new Map());
+
+  const pinchStateRef = useRef<{
+    startDist: number;
+    startMidX: number;
+    startMidY: number;
+    startZoom: number;
+    startPanX: number;
+    startPanY: number;
+  } | null>(null);
+
+  const activeDragRef = useRef<
     | {
         mode: 'PAN';
+        pointerId: number;
         startClientX: number;
         startClientY: number;
         origPanX: number;
@@ -255,6 +274,7 @@ export function MindMapScreen({
       }
     | {
         mode: 'NODE';
+        pointerId: number;
         nodeId: string;
         startClientX: number;
         startClientY: number;
@@ -265,8 +285,7 @@ export function MindMapScreen({
     | null
   >(null);
 
-  const zoomRef = useRef(zoom);
-  zoomRef.current = zoom;
+  const [isPanningCursor, setIsPanningCursor] = useState(false);
 
   const handleNodeActionClick = useCallback(
     (node: MindMapNode) => {
@@ -322,57 +341,208 @@ export function MindMapScreen({
 
   const nodeClickHandlerRef = useRef(handleNodeActionClick);
   nodeClickHandlerRef.current = handleNodeActionClick;
+  const nodeMapRef = useRef(nodeMap);
+  nodeMapRef.current = nodeMap;
+  const isConnectModeRef = useRef(isConnectMode);
+  isConnectModeRef.current = isConnectMode;
 
+  // Global window pointer listeners for reliable dragging & two-finger pinch-to-zoom
   useEffect(() => {
-    if (!activeDrag) return;
+    const startPinchFromActivePointers = () => {
+      const pts = Array.from(activePointersRef.current.values());
+      if (pts.length < 2) return;
+      const [p1, p2] = pts;
+      const dist = Math.hypot(p2.clientX - p1.clientX, p2.clientY - p1.clientY);
+      pinchStateRef.current = {
+        startDist: Math.max(10, dist),
+        startMidX: (p1.clientX + p2.clientX) / 2,
+        startMidY: (p1.clientY + p2.clientY) / 2,
+        startZoom: zoomRef.current,
+        startPanX: panRef.current.x,
+        startPanY: panRef.current.y,
+      };
+      activeDragRef.current = null;
+      setIsPanningCursor(false);
+    };
 
     const onPointerMove = (e: PointerEvent) => {
-      const dx = e.clientX - activeDrag.startClientX;
-      const dy = e.clientY - activeDrag.startClientY;
-
-      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
-        activeDrag.moved = true;
+      if (activePointersRef.current.has(e.pointerId)) {
+        activePointersRef.current.set(e.pointerId, {
+          clientX: e.clientX,
+          clientY: e.clientY,
+        });
       }
 
-      if (activeDrag.mode === 'PAN') {
-        setPan({
-          x: activeDrag.origPanX + dx,
-          y: activeDrag.origPanY + dy,
-        });
-      } else if (activeDrag.mode === 'NODE') {
+      // Two-finger pinch-to-zoom (and simultaneous pan)
+      if (activePointersRef.current.size >= 2) {
+        if (!pinchStateRef.current) {
+          startPinchFromActivePointers();
+        }
+        const pinch = pinchStateRef.current;
+        const vp = viewportRef.current;
+        if (!pinch || !vp) return;
+
+        const pts = Array.from(activePointersRef.current.values());
+        const [p1, p2] = pts;
+        const curDist = Math.hypot(p2.clientX - p1.clientX, p2.clientY - p1.clientY);
+        const curMidX = (p1.clientX + p2.clientX) / 2;
+        const curMidY = (p1.clientY + p2.clientY) / 2;
+
+        const scaleRatio = curDist / pinch.startDist;
+        const nextZoom = Math.max(
+          0.35,
+          Math.min(2.2, Number((pinch.startZoom * scaleRatio).toFixed(3)))
+        );
+
+        const rect = vp.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+
+        const relStartX = pinch.startMidX - cx;
+        const relStartY = pinch.startMidY - cy;
+        const relCurX = curMidX - cx;
+        const relCurY = curMidY - cy;
+
+        const gx = (relStartX - pinch.startPanX) / pinch.startZoom;
+        const gy = (relStartY - pinch.startPanY) / pinch.startZoom;
+
+        const nextPan = {
+          x: relCurX - gx * nextZoom,
+          y: relCurY - gy * nextZoom,
+        };
+        zoomRef.current = nextZoom;
+        panRef.current = nextPan;
+        setZoom(nextZoom);
+        setPan(nextPan);
+        return;
+      }
+
+      const drag = activeDragRef.current;
+      if (!drag || e.pointerId !== drag.pointerId) return;
+
+      const dx = e.clientX - drag.startClientX;
+      const dy = e.clientY - drag.startClientY;
+
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+        drag.moved = true;
+      }
+
+      if (drag.mode === 'PAN') {
+        const nextPan = {
+          x: drag.origPanX + dx,
+          y: drag.origPanY + dy,
+        };
+        panRef.current = nextPan;
+        setPan(nextPan);
+      } else if (drag.mode === 'NODE') {
         const z = zoomRef.current || 1;
         setNodeOffsets((prev) => ({
           ...prev,
-          [activeDrag.nodeId]: {
-            dx: activeDrag.origDx + dx / z,
-            dy: activeDrag.origDy + dy / z,
+          [drag.nodeId]: {
+            dx: drag.origDx + dx / z,
+            dy: drag.origDy + dy / z,
           },
         }));
       }
     };
 
-    const onPointerUp = () => {
-      if (activeDrag.mode === 'PAN' && !activeDrag.moved && !isConnectMode) {
+    const onPointerUpOrCancel = (e: PointerEvent) => {
+      activePointersRef.current.delete(e.pointerId);
+
+      // Exiting pinch when one finger lifts: transition remaining finger cleanly to PAN
+      if (pinchStateRef.current) {
+        if (activePointersRef.current.size < 2) {
+          pinchStateRef.current = null;
+          if (activePointersRef.current.size === 1) {
+            const [[remainingId, pos]] = Array.from(activePointersRef.current.entries());
+            activeDragRef.current = {
+              mode: 'PAN',
+              pointerId: remainingId,
+              startClientX: pos.clientX,
+              startClientY: pos.clientY,
+              origPanX: panRef.current.x,
+              origPanY: panRef.current.y,
+              moved: true,
+            };
+          } else {
+            activeDragRef.current = null;
+          }
+        }
+        return;
+      }
+
+      const drag = activeDragRef.current;
+      if (!drag || e.pointerId !== drag.pointerId) return;
+
+      if (drag.mode === 'PAN' && !drag.moved && !isConnectModeRef.current) {
         setSelectedNodeId(null);
       }
-      if (activeDrag.mode === 'NODE' && !activeDrag.moved) {
-        const clicked = nodeMap.get(activeDrag.nodeId);
+      if (drag.mode === 'NODE' && !drag.moved) {
+        const clicked = nodeMapRef.current.get(drag.nodeId);
         if (clicked) {
           nodeClickHandlerRef.current(clicked);
         }
       }
-      setActiveDrag(null);
+      activeDragRef.current = null;
+      setIsPanningCursor(false);
+    };
+
+    const onWindowBlur = () => {
+      activePointersRef.current.clear();
+      pinchStateRef.current = null;
+      activeDragRef.current = null;
+      setIsPanningCursor(false);
     };
 
     window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
-    window.addEventListener('pointercancel', onPointerUp);
+    window.addEventListener('pointerup', onPointerUpOrCancel);
+    window.addEventListener('pointercancel', onPointerUpOrCancel);
+    window.addEventListener('blur', onWindowBlur);
     return () => {
       window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
-      window.removeEventListener('pointercancel', onPointerUp);
+      window.removeEventListener('pointerup', onPointerUpOrCancel);
+      window.removeEventListener('pointercancel', onPointerUpOrCancel);
+      window.removeEventListener('blur', onWindowBlur);
     };
-  }, [activeDrag, isConnectMode, nodeMap]);
+  }, []);
+
+  // Non-passive wheel listener for smooth mouse-wheel & trackpad pinch zoom toward cursor
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.08 : 0.92;
+      const prevZoom = zoomRef.current;
+      const nextZoom = Math.max(
+        0.35,
+        Math.min(2.2, Number((prevZoom * factor).toFixed(3)))
+      );
+      if (nextZoom === prevZoom) return;
+
+      const rect = vp.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const relX = e.clientX - cx;
+      const relY = e.clientY - cy;
+
+      const gx = (relX - panRef.current.x) / prevZoom;
+      const gy = (relY - panRef.current.y) / prevZoom;
+
+      const nextPan = {
+        x: relX - gx * nextZoom,
+        y: relY - gy * nextZoom,
+      };
+      zoomRef.current = nextZoom;
+      panRef.current = nextPan;
+      setZoom(nextZoom);
+      setPan(nextPan);
+    };
+
+    vp.addEventListener('wheel', onWheel, { passive: false });
+    return () => vp.removeEventListener('wheel', onWheel);
+  }, []);
 
   // Track cursor in graph coordinates while Connect Mode has a selected source node
   const handleViewportPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -386,28 +556,60 @@ export function MindMapScreen({
     });
   };
 
+  // Capture every finger/pointer touching inside the canvas for reliable multi-touch pinch
+  const handleViewportPointerDownCapture = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    if ((e.target as HTMLElement).closest('button')) return;
+
+    activePointersRef.current.set(e.pointerId, {
+      clientX: e.clientX,
+      clientY: e.clientY,
+    });
+
+    if (activePointersRef.current.size >= 2) {
+      const pts = Array.from(activePointersRef.current.values());
+      const [p1, p2] = pts;
+      const dist = Math.hypot(p2.clientX - p1.clientX, p2.clientY - p1.clientY);
+      pinchStateRef.current = {
+        startDist: Math.max(10, dist),
+        startMidX: (p1.clientX + p2.clientX) / 2,
+        startMidY: (p1.clientY + p2.clientY) / 2,
+        startZoom: zoomRef.current,
+        startPanX: panRef.current.x,
+        startPanY: panRef.current.y,
+      };
+      activeDragRef.current = null;
+      setIsPanningCursor(false);
+    }
+  };
+
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    if (activePointersRef.current.size >= 2) return;
     if ((e.target as HTMLElement).closest('[data-mindmap-node="true"]')) return;
-    setActiveDrag({
+
+    activeDragRef.current = {
       mode: 'PAN',
+      pointerId: e.pointerId,
       startClientX: e.clientX,
       startClientY: e.clientY,
       origPanX: pan.x,
       origPanY: pan.y,
       moved: false,
-    });
+    };
+    setIsPanningCursor(true);
   };
 
   const handleNodePointerDown = (
     e: React.PointerEvent<HTMLDivElement>,
     node: MindMapNode
   ) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
     if ((e.target as HTMLElement).closest('button')) return;
+    if (activePointersRef.current.size >= 2) return;
     e.stopPropagation();
 
-    // If in Connect Mode and already have a source note, click completes link without dragging
+    // If in Connect Mode, click selects source or completes link without dragging
     if (isConnectMode) {
       handleNodeActionClick(node);
       return;
@@ -416,21 +618,16 @@ export function MindMapScreen({
     const currentOff = nodeOffsets[node.id] || { dx: 0, dy: 0 };
     setSelectedNodeId(node.id);
     setSubItemInput('');
-    setActiveDrag({
+    activeDragRef.current = {
       mode: 'NODE',
+      pointerId: e.pointerId,
       nodeId: node.id,
       startClientX: e.clientX,
       startClientY: e.clientY,
       origDx: currentOff.dx,
       origDy: currentOff.dy,
       moved: false,
-    });
-  };
-
-  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.09 : 0.91;
-    setZoom((prevZoom) => Math.max(0.35, Math.min(2.0, Number((prevZoom * factor).toFixed(2)))));
+    };
   };
 
   const toggleCollapseNode = (nodeId: string) => {
@@ -740,21 +937,22 @@ export function MindMapScreen({
         {/* LAYER 1: Interactive Pan/Zoom/Drag Canvas */}
         <div
           ref={viewportRef}
+          onPointerDownCapture={handleViewportPointerDownCapture}
           onPointerDown={handleCanvasPointerDown}
           onPointerMove={handleViewportPointerMove}
-          onWheel={handleWheel}
           className={`absolute inset-0 touch-none select-none overflow-hidden ${
             useDarkCanvas ? 'bg-[#0E131F] text-[#E5E7EB]' : 'bg-[#F5F3FB] text-[#1C1833]'
           } ${
             isConnectMode
               ? 'cursor-crosshair'
-              : activeDrag?.mode === 'PAN'
+              : isPanningCursor
               ? 'cursor-grabbing'
               : hasAnyData
               ? 'cursor-grab'
               : ''
           }`}
           style={{
+            touchAction: 'none',
             backgroundImage: useDarkCanvas
               ? 'linear-gradient(to right, rgba(148, 163, 184, 0.065) 1px, transparent 1px), linear-gradient(to bottom, rgba(148, 163, 184, 0.065) 1px, transparent 1px)'
               : 'linear-gradient(to right, rgba(103, 58, 183, 0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(103, 58, 183, 0.06) 1px, transparent 1px)',

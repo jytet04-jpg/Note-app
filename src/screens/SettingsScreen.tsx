@@ -387,7 +387,7 @@ export function SettingsScreen({ onOpenDrawer }: SettingsScreenProps) {
               <ShieldCheck className="h-5 w-5 text-[#7C4DFF] shrink-0 mt-0.5" />
               <div>
                 <h3 className="font-display text-sm font-bold">
-                  LS Notes Local Privacy Guarantee
+                  InkPad Local Privacy Guarantee
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-[#4A4458] dark:text-[#C8C0DD]">
                   All notes, sketches, attachments, version snapshots, and PrivateSafe PIN preferences are stored locally in your browser. No cloud sync, analytics trackers, or external servers are used.
