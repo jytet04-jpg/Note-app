@@ -33,7 +33,9 @@ interface CapacitorLocalNetworkPlugin {
   addListener?: (
     eventName: 'workspaceUpdated',
     listener: (data: { workspaceJson: string; version: number }) => void
-  ) => Promise<{ remove: () => Promise<void> }>;
+  ) =>
+    | Promise<{ remove: () => Promise<void> | void }>
+    | { remove: () => Promise<void> | void };
 }
 
 interface WindowWithCapacitor extends Window {
@@ -71,8 +73,18 @@ export async function fetchLanMode(token?: string | null): Promise<LanStatus> {
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
-  const res = await fetch('/api/lan/mode', { headers, cache: 'no-store' });
-  return parseJsonOrThrow<LanStatus>(res);
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? window.setTimeout(() => controller.abort(), 3500) : null;
+  try {
+    const res = await fetch('/api/lan/mode', {
+      headers,
+      cache: 'no-store',
+      signal: controller?.signal,
+    });
+    return parseJsonOrThrow<LanStatus>(res);
+  } finally {
+    if (timeoutId !== null) window.clearTimeout(timeoutId);
+  }
 }
 
 export async function loginLan(password: string): Promise<{

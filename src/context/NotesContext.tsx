@@ -162,7 +162,7 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
   );
 
   // Local Network (LAN) sharing & sync state (Bearer token strictly kept in memory only)
-  const [lanModeReady, setLanModeReady] = useState(false);
+  const [lanModeReady, setLanModeReady] = useState(() => Boolean(getCapacitorLanPlugin()));
   const [isLanClient, setIsLanClient] = useState(false);
   const [lanClientUnlocked, setLanClientUnlocked] = useState(false);
   const [lanStatus, setLanStatus] = useState<LanStatus | null>(null);
@@ -1245,9 +1245,10 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const cap = getCapacitorLanPlugin();
     if (!cap?.addListener) return;
-    let removeFn: (() => Promise<void>) | null = null;
-    void cap
-      .addListener('workspaceUpdated', (data) => {
+    let cancelled = false;
+    let removeFn: (() => Promise<void> | void) | null = null;
+    try {
+      const handleOrPromise = cap.addListener('workspaceUpdated', (data) => {
         try {
           const parsed = JSON.parse(data.workspaceJson) as DatabaseState;
           if (parsed && Array.isArray(parsed.notes)) {
@@ -1259,12 +1260,28 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
         } catch {
           // Ignore malformed payload
         }
-      })
-      .then((handle) => {
-        removeFn = handle.remove;
       });
+      void Promise.resolve(handleOrPromise)
+        .then((handle) => {
+          if (cancelled) {
+            void handle?.remove?.();
+          } else if (handle?.remove) {
+            removeFn = handle.remove;
+          }
+        })
+        .catch(() => undefined);
+    } catch {
+      // Ignore listener registration errors on unsupported WebViews
+    }
     return () => {
-      if (removeFn) void removeFn();
+      cancelled = true;
+      if (removeFn) {
+        try {
+          void removeFn();
+        } catch {
+          // Ignore cleanup errors
+        }
+      }
     };
   }, []);
 

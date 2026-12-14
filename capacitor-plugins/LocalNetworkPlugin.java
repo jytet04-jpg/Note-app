@@ -516,7 +516,12 @@ public class LocalNetworkPlugin extends Plugin {
 
     private byte[] pbkdf2(String password, byte[] salt) throws Exception {
         PBEKeySpec spec = new PBEKeySpec(password.toCharArray(), salt, PBKDF2_ITERATIONS, 256);
-        SecretKeyFactory skf = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+        SecretKeyFactory skf;
+        try {
+            skf = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+        } catch (java.security.NoSuchAlgorithmException e) {
+            skf = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1");
+        }
         return skf.generateSecret(spec).getEncoded();
     }
 
