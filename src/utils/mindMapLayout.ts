@@ -113,8 +113,15 @@ function extractNoteSubItems(note: Note): { label: string; isChecked?: boolean }
   return items;
 }
 
-function measureNodeWidth(label: string, baseWidth: number, maxWidth: number): number {
-  const estimated = Math.round(label.length * 7.6 + 64);
+function measureNodeWidth(
+  label: string,
+  baseWidth: number,
+  maxWidth: number,
+  options?: { uppercaseBold?: boolean; extraRightWidth?: number }
+): number {
+  const charWidth = options?.uppercaseBold ? 10.2 : 8.2;
+  const extra = options?.extraRightWidth ?? 0;
+  const estimated = Math.ceil(label.length * charWidth + 68 + extra);
   return Math.max(baseWidth, Math.min(maxWidth, estimated));
 }
 
@@ -274,7 +281,9 @@ export function buildMindMapGraph(params: {
           label: noteLabel,
           subtitle: note.notebookName,
           color: branchColor,
-          width: measureNodeWidth(noteLabel, 148, 235),
+          width: measureNodeWidth(noteLabel, 160, 340, {
+            extraRightWidth: subItems.length > 0 ? 30 : 12,
+          }),
           height: 38,
           level: 2,
           noteId: note.id,
@@ -287,7 +296,7 @@ export function buildMindMapGraph(params: {
             kind: 'SUBITEM',
             label: sub.label,
             color: branchColor,
-            width: measureNodeWidth(sub.label, 128, 220),
+            width: measureNodeWidth(sub.label, 140, 300),
             height: 34,
             level: 3,
             noteId: note.id,
@@ -303,7 +312,10 @@ export function buildMindMapGraph(params: {
         label: nb.name,
         subtitle: `${nbNotes.length} notes`,
         color: branchColor,
-        width: measureNodeWidth(nb.name, 154, 240),
+        width: measureNodeWidth(nb.name, 168, 420, {
+          uppercaseBold: true,
+          extraRightWidth: 56,
+        }),
         height: 44,
         level: 1,
         notebookId: nb.id,
@@ -319,7 +331,10 @@ export function buildMindMapGraph(params: {
         label: 'Personal & Uncategorized',
         subtitle: `${uncategorized.length} notes`,
         color: branchColor,
-        width: measureNodeWidth('Personal & Uncategorized', 164, 250),
+        width: measureNodeWidth('Personal & Uncategorized', 180, 420, {
+          uppercaseBold: true,
+          extraRightWidth: 56,
+        }),
         height: 44,
         level: 1,
         notebookId: null,
@@ -336,7 +351,9 @@ export function buildMindMapGraph(params: {
             label: noteLabel,
             subtitle: 'Uncategorized',
             color: branchColor,
-            width: measureNodeWidth(noteLabel, 148, 235),
+            width: measureNodeWidth(noteLabel, 160, 340, {
+              extraRightWidth: subItems.length > 0 ? 30 : 12,
+            }),
             height: 38,
             level: 2,
             noteId: note.id,
@@ -400,7 +417,10 @@ export function buildMindMapGraph(params: {
         label: `#${displayTag}`,
         subtitle: `${entry.notes.length} notes`,
         color: entry.color,
-        width: measureNodeWidth(`#${displayTag}`, 144, 225),
+        width: measureNodeWidth(`#${displayTag}`, 160, 380, {
+          uppercaseBold: true,
+          extraRightWidth: 32,
+        }),
         height: 44,
         level: 1,
         children: entry.notes.map((note) => {
@@ -412,7 +432,9 @@ export function buildMindMapGraph(params: {
             label: noteLabel,
             subtitle: note.notebookName,
             color: entry.color,
-            width: measureNodeWidth(noteLabel, 148, 235),
+            width: measureNodeWidth(noteLabel, 160, 340, {
+              extraRightWidth: subItems.length > 0 ? 30 : 12,
+            }),
             height: 38,
             level: 2,
             noteId: note.id,
@@ -428,7 +450,7 @@ export function buildMindMapGraph(params: {
               kind: 'SUBITEM',
               label: sub.label,
               color: entry.color,
-              width: measureNodeWidth(sub.label, 128, 220),
+              width: measureNodeWidth(sub.label, 140, 300),
               height: 34,
               level: 3,
               noteId: note.id,
@@ -447,7 +469,10 @@ export function buildMindMapGraph(params: {
         label: 'Untagged Notes',
         subtitle: `${untagged.length} notes`,
         color: '#64748B',
-        width: 168,
+        width: measureNodeWidth('Untagged Notes', 180, 380, {
+          uppercaseBold: true,
+          extraRightWidth: 32,
+        }),
         height: 44,
         level: 1,
         children: untagged.map((note) => {
@@ -459,7 +484,9 @@ export function buildMindMapGraph(params: {
             label: noteLabel,
             subtitle: note.notebookName,
             color: '#64748B',
-            width: measureNodeWidth(noteLabel, 148, 235),
+            width: measureNodeWidth(noteLabel, 160, 340, {
+              extraRightWidth: subItems.length > 0 ? 30 : 12,
+            }),
             height: 38,
             level: 2,
             noteId: note.id,

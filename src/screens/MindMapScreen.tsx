@@ -710,6 +710,10 @@ export function MindMapScreen({
     const newNbId = createNotebook(quickBranchName.trim(), quickBranchColor);
     setQuickBranchModalOpen(false);
     setQuickBranchName('');
+    if (groupBy !== 'NOTEBOOK') {
+      setGroupBy('NOTEBOOK');
+      setNodeOffsets({});
+    }
     if (newNbId) {
       setSelectedNodeId(`group_nb_${newNbId}`);
     }
@@ -906,17 +910,18 @@ export function MindMapScreen({
             </button>
           )}
 
-          {/* Add Branch (Notebook) */}
+          {/* Add Folder (Notebook Branch) */}
           <button
             type="button"
             onClick={() => {
               setQuickBranchName('');
               setQuickBranchModalOpen(true);
             }}
-            className="flex items-center gap-1 rounded-lg border border-[#E0D7F4] dark:border-[#362F4A] px-2.5 py-1.5 text-xs font-semibold text-[#1C1833] dark:text-[#F0EBF9] hover:bg-[#F3EEF9] dark:hover:bg-[#1E1835] whitespace-nowrap"
+            className="flex items-center gap-1.5 rounded-lg border border-[#E0D7F4] dark:border-[#362F4A] px-2.5 py-1.5 text-xs font-semibold text-[#1C1833] dark:text-[#F0EBF9] hover:bg-[#F3EEF9] dark:hover:bg-[#1E1835] whitespace-nowrap"
+            title="Create new folder in Mind Map"
           >
             <FolderPlus className="h-3.5 w-3.5 text-[#7C4DFF]" />
-            <span className="hidden sm:inline">Branch</span>
+            <span>New Folder</span>
           </button>
 
           {/* Add Note */}
@@ -1263,6 +1268,21 @@ export function MindMapScreen({
               <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
+                  onClick={() => {
+                    setQuickBranchName('');
+                    setQuickBranchModalOpen(true);
+                  }}
+                  className={`flex items-center gap-2 rounded-xl border px-5 py-2.5 text-sm font-semibold transition-colors ${
+                    useDarkCanvas
+                      ? 'border-[#334155] bg-[#161E2E] text-[#E2E8F0] hover:bg-[#1E293B]'
+                      : 'border-[#E0D7F4] bg-white text-[#1C1833] hover:bg-[#EDE7F6]'
+                  }`}
+                >
+                  <FolderPlus className="h-4 w-4 text-[#7C4DFF]" />
+                  <span>New Folder</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => openQuickAddNoteModal(null, null)}
                   style={{ backgroundColor: accent }}
                   className="flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:opacity-95"
@@ -1602,7 +1622,7 @@ export function MindMapScreen({
                     }`}
                   >
                     <FolderPlus className="h-3.5 w-3.5 text-[#60A5FA]" />
-                    <span>Add Notebook Branch</span>
+                    <span>New Folder</span>
                   </button>
                 </div>
               )}
@@ -1777,7 +1797,7 @@ export function MindMapScreen({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-4">
-              <h3 className="font-display text-lg font-bold">New Mind Map Branch</h3>
+              <h3 className="font-display text-lg font-bold">New Folder</h3>
               <button
                 type="button"
                 onClick={() => setQuickBranchModalOpen(false)}
@@ -1790,7 +1810,7 @@ export function MindMapScreen({
             <div className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-[#4A4458] dark:text-[#C8C0DD] mb-1.5">
-                  Branch / Notebook Name
+                  Folder Name
                 </label>
                 <input
                   type="text"
@@ -1804,7 +1824,7 @@ export function MindMapScreen({
 
               <div>
                 <label className="block text-xs font-semibold text-[#4A4458] dark:text-[#C8C0DD] mb-2">
-                  Branch Color
+                  Folder Color
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {NOTEBOOK_COLORS.map((hex) => (
@@ -1838,7 +1858,7 @@ export function MindMapScreen({
                 style={{ backgroundColor: accent }}
                 className="rounded-xl px-4 py-2 text-sm font-semibold text-white"
               >
-                Create Branch
+                Create Folder
               </button>
             </div>
           </form>
