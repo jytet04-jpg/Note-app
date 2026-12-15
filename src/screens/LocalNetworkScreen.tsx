@@ -366,9 +366,14 @@ export function LocalNetworkScreen({ onOpenDrawer }: LocalNetworkScreenProps) {
                             key={url}
                             className="flex items-center justify-between gap-2 rounded-xl border border-[#E0D7F4] dark:border-[#362F4A] bg-[#F8F6FC] dark:bg-[#1E1835] px-3.5 py-2.5"
                           >
-                            <code className="font-mono text-xs sm:text-sm font-semibold text-[#5E35B1] dark:text-[#D1C4E9] truncate">
+                            <a
+                              href={url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="font-mono text-xs sm:text-sm font-semibold text-[#5E35B1] dark:text-[#D1C4E9] truncate hover:underline"
+                            >
                               {url}
-                            </code>
+                            </a>
                             <button
                               type="button"
                               onClick={() => void handleCopyUrl(url)}
@@ -388,6 +393,9 @@ export function LocalNetworkScreen({ onOpenDrawer }: LocalNetworkScreenProps) {
                             </button>
                           </div>
                         ))}
+                        <p className="text-[11px] text-[#4A4458] dark:text-[#C8C0DD]">
+                          Open with <span className="font-mono font-semibold">http://</span> (not <span className="font-mono">https://</span>) on devices connected to the same Wi-Fi.
+                        </p>
                       </div>
                     ) : (
                       <div className="rounded-xl border border-amber-300/60 dark:border-amber-800/50 bg-amber-50 dark:bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-200">

@@ -1,12 +1,16 @@
 package com.inkpad.notes;
 
+import android.content.Context;
 import android.content.res.AssetManager;
+import android.net.wifi.WifiManager;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -62,6 +66,7 @@ public class LocalNetworkPlugin extends Plugin {
         "{\"notes\":[],\"notebooks\":[],\"tags\":[],\"history\":[],\"nextId\":1}";
 
     private ExecutorService clientPool;
+    private WifiManager.WifiLock wifiLock;
 
     private static class SessionInfo {
         final String ip;
@@ -123,11 +128,12 @@ public class LocalNetworkPlugin extends Plugin {
                     this.workspaceVersion.incrementAndGet();
                 }
 
-                ServerSocket ss = new ServerSocket(port, 50, InetAddress.getByName("0.0.0.0"));
+                ServerSocket ss = new ServerSocket(port, 64, InetAddress.getByName("0.0.0.0"));
                 this.serverSocket = ss;
                 this.activePort = port;
                 this.running = true;
                 this.clientPool = Executors.newCachedThreadPool();
+                acquireWifiLock();
 
                 Thread acceptThread = new Thread(() -> acceptLoop(ss), "InkPadLanAccept");
                 acceptThread.setDaemon(true);
@@ -205,6 +211,7 @@ public class LocalNetworkPlugin extends Plugin {
         running = false;
         sessions.clear();
         rateLimits.clear();
+        releaseWifiLock();
         ServerSocket ss = serverSocket;
         serverSocket = null;
         if (ss != null) {
@@ -217,6 +224,31 @@ public class LocalNetworkPlugin extends Plugin {
         clientPool = null;
         if (pool != null) {
             pool.shutdownNow();
+        }
+    }
+
+    private void acquireWifiLock() {
+        try {
+            WifiManager wm = (WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wm != null && wifiLock == null) {
+                @SuppressWarnings("deprecation")
+                WifiManager.WifiLock lock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "InkPad:LanServer");
+                lock.setReferenceCounted(false);
+                lock.acquire();
+                wifiLock = lock;
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void releaseWifiLock() {
+        try {
+            if (wifiLock != null && wifiLock.isHeld()) {
+                wifiLock.release();
+            }
+        } catch (Exception ignored) {
+        } finally {
+            wifiLock = null;
         }
     }
 
@@ -238,220 +270,290 @@ public class LocalNetworkPlugin extends Plugin {
 
     private void handleClient(Socket socket) {
         try (Socket s = socket) {
-            s.setSoTimeout(15000);
-            InputStream in = s.getInputStream();
-            OutputStream out = s.getOutputStream();
+            s.setTcpNoDelay(true);
+            s.setSoTimeout(5000);
+            BufferedInputStream in = new BufferedInputStream(s.getInputStream(), 16384);
+            BufferedOutputStream out = new BufferedOutputStream(s.getOutputStream(), 32768);
 
             String remoteIp =
                 s.getInetAddress() != null ? s.getInetAddress().getHostAddress() : "unknown";
 
-            ByteArrayOutputStream headerBuf = new ByteArrayOutputStream();
-            byte[] one = new byte[1];
-            int matchState = 0;
-            while (headerBuf.size() < 32768) {
-                int r = in.read(one);
-                if (r == -1) return;
-                headerBuf.write(one[0]);
-                byte b = one[0];
-                if (matchState == 0 && b == '\r') matchState = 1;
-                else if (matchState == 1 && b == '\n') matchState = 2;
-                else if (matchState == 2 && b == '\r') matchState = 3;
-                else if (matchState == 3 && b == '\n') break;
-                else matchState = (b == '\r') ? 1 : 0;
-            }
-
-            String headerText = new String(headerBuf.toByteArray(), StandardCharsets.ISO_8859_1);
-            String[] lines = headerText.split("\r\n");
-            if (lines.length == 0) return;
-
-            String[] reqLine = lines[0].split(" ");
-            if (reqLine.length < 2) return;
-            String method = reqLine[0].toUpperCase(Locale.ROOT);
-            String rawTarget = reqLine[1];
-            int qIdx = rawTarget.indexOf('?');
-            String reqPath = qIdx >= 0 ? rawTarget.substring(0, qIdx) : rawTarget;
-
-            Map<String, String> headers = new HashMap<>();
-            for (int i = 1; i < lines.length; i++) {
-                int colon = lines[i].indexOf(':');
-                if (colon > 0) {
-                    headers.put(
-                        lines[i].substring(0, colon).trim().toLowerCase(Locale.ROOT),
-                        lines[i].substring(colon + 1).trim()
-                    );
+            int requestsOnSocket = 0;
+            while (running && !s.isClosed() && requestsOnSocket < 100) {
+                in.mark(1);
+                int peek = in.read();
+                if (peek == -1) break;
+                // Immediately drop TLS ClientHello (0x16) or non-ASCII probes instead of hanging
+                if (peek == 0x16 || peek < 0x20 || peek > 0x7E) {
+                    break;
                 }
-            }
+                in.reset();
 
-            int contentLength = 0;
-            String clStr = headers.get("content-length");
-            if (clStr != null) {
-                try {
-                    contentLength = Integer.parseInt(clStr);
-                } catch (NumberFormatException ignored) {
-                    sendJson(out, 400, "{\"error\":\"Invalid Content-Length\"}");
-                    return;
+                ByteArrayOutputStream headerBuf = new ByteArrayOutputStream(1024);
+                int matchState = 0;
+                int bVal;
+                while (headerBuf.size() < 32768 && (bVal = in.read()) != -1) {
+                    headerBuf.write(bVal);
+                    if (matchState == 0 && bVal == '\r') matchState = 1;
+                    else if (matchState == 1 && bVal == '\n') matchState = 2;
+                    else if (matchState == 2 && bVal == '\r') matchState = 3;
+                    else if (matchState == 3 && bVal == '\n') break;
+                    else matchState = (bVal == '\r') ? 1 : 0;
                 }
-            }
-            if (contentLength < 0 || contentLength > MAX_BODY_BYTES) {
-                sendJson(out, 413, "{\"error\":\"Payload too large\"}");
-                return;
-            }
+                if (matchState != 3 || headerBuf.size() == 0) break;
 
-            byte[] bodyBytes = new byte[contentLength];
-            int totalRead = 0;
-            while (totalRead < contentLength) {
-                int read = in.read(bodyBytes, totalRead, contentLength - totalRead);
-                if (read == -1) break;
-                totalRead += read;
-            }
-            String body = new String(bodyBytes, 0, totalRead, StandardCharsets.UTF_8);
+                requestsOnSocket++;
+                String headerText = new String(headerBuf.toByteArray(), StandardCharsets.ISO_8859_1);
+                String[] lines = headerText.split("\r\n");
+                if (lines.length == 0) break;
 
-            if (reqPath.equals("/api/lan/mode") && method.equals("GET")) {
-                JSONObject obj = new JSONObject();
-                obj.put("isLanClient", true);
-                obj.put("serverRunning", true);
-                obj.put("port", activePort);
-                obj.put("hasPassword", true);
-                obj.put("envLocked", false);
-                obj.put("activeClients", sessions.size());
-                obj.put("workspaceVersion", workspaceVersion.get());
-                sendJson(out, 200, obj.toString());
-                return;
-            }
+                String[] reqLine = lines[0].split(" ");
+                if (reqLine.length < 2) break;
+                String method = reqLine[0].toUpperCase(Locale.ROOT);
+                String rawTarget = reqLine[1];
+                String httpVersion = reqLine.length >= 3 ? reqLine[2].toUpperCase(Locale.ROOT) : "HTTP/1.1";
+                int qIdx = rawTarget.indexOf('?');
+                String reqPath = qIdx >= 0 ? rawTarget.substring(0, qIdx) : rawTarget;
 
-            if (reqPath.equals("/api/lan/login") && method.equals("POST")) {
-                long now = System.currentTimeMillis();
-                RateEntry rate = rateLimits.get(remoteIp);
-                if (rate != null && now <= rate.resetAt && rate.count >= MAX_LOGIN_ATTEMPTS) {
-                    long retry = Math.max(1L, (rate.resetAt - now + 999L) / 1000L);
-                    sendJson(
-                        out,
-                        429,
-                        "{\"error\":\"Too many failed password attempts. Try again in " + retry + "s.\"}"
-                    );
-                    return;
+                Map<String, String> headers = new HashMap<>();
+                for (int i = 1; i < lines.length; i++) {
+                    int colon = lines[i].indexOf(':');
+                    if (colon > 0) {
+                        headers.put(
+                            lines[i].substring(0, colon).trim().toLowerCase(Locale.ROOT),
+                            lines[i].substring(colon + 1).trim()
+                        );
+                    }
                 }
 
-                JSONObject jsonBody = new JSONObject(body.isEmpty() ? "{}" : body);
-                String password = jsonBody.optString("password", "");
-                if (!verifyPassword(password)) {
-                    recordFailedAttempt(remoteIp);
-                    sendJson(out, 401, "{\"error\":\"Incorrect local network password\"}");
-                    return;
+                String connHeader = headers.getOrDefault("connection", "").toLowerCase(Locale.ROOT);
+                boolean keepAlive = httpVersion.equals("HTTP/1.1")
+                    ? !connHeader.contains("close")
+                    : connHeader.contains("keep-alive");
+
+                int contentLength = 0;
+                String clStr = headers.get("content-length");
+                if (clStr != null) {
+                    try {
+                        contentLength = Integer.parseInt(clStr);
+                    } catch (NumberFormatException ignored) {
+                        sendJson(out, 400, "{\"error\":\"Invalid Content-Length\"}", false);
+                        break;
+                    }
+                }
+                if (contentLength < 0 || contentLength > MAX_BODY_BYTES) {
+                    sendJson(out, 413, "{\"error\":\"Payload too large\"}", false);
+                    break;
                 }
 
-                rateLimits.remove(remoteIp);
-                String token = createToken();
-                String ua = headers.getOrDefault("user-agent", "LAN Browser");
-                if (ua.length() > 120) ua = ua.substring(0, 120);
-                sessions.put(token, new SessionInfo(remoteIp, ua, now, now + TOKEN_TTL_MS));
-
-                JSONObject res = new JSONObject();
-                res.put("token", token);
-                res.put("role", "CLIENT");
-                res.put("workspace", new JSONObject(workspaceJson));
-                res.put("version", workspaceVersion.get());
-                sendJson(out, 200, res.toString());
-                return;
-            }
-
-            if (reqPath.equals("/api/lan/logout") && method.equals("POST")) {
-                String token = extractBearerToken(headers);
-                if (token != null) sessions.remove(token);
-                sendJson(out, 200, "{\"ok\":true}");
-                return;
-            }
-
-            if (reqPath.equals("/api/lan/workspace")) {
-                String token = authenticateRequest(headers);
-                if (token == null) {
-                    sendJson(out, 401, "{\"error\":\"Authentication required\"}");
-                    return;
+                byte[] bodyBytes = new byte[contentLength];
+                int totalRead = 0;
+                while (totalRead < contentLength) {
+                    int read = in.read(bodyBytes, totalRead, contentLength - totalRead);
+                    if (read == -1) break;
+                    totalRead += read;
                 }
-                if (method.equals("GET")) {
+                String body = new String(bodyBytes, 0, totalRead, StandardCharsets.UTF_8);
+
+                if (method.equals("OPTIONS")) {
+                    sendEmpty(out, 204, "No Content", keepAlive);
+                    if (!keepAlive) break;
+                    continue;
+                }
+
+                if (reqPath.equals("/api/lan/mode") && method.equals("GET")) {
+                    JSONObject obj = new JSONObject();
+                    obj.put("isLanClient", true);
+                    obj.put("serverRunning", true);
+                    obj.put("port", activePort);
+                    obj.put("hasPassword", true);
+                    obj.put("envLocked", false);
+                    obj.put("activeClients", sessions.size());
+                    obj.put("workspaceVersion", workspaceVersion.get());
+                    sendJson(out, 200, obj.toString(), keepAlive);
+                    if (!keepAlive) break;
+                    continue;
+                }
+
+                if (reqPath.equals("/api/lan/login") && method.equals("POST")) {
+                    long now = System.currentTimeMillis();
+                    RateEntry rate = rateLimits.get(remoteIp);
+                    if (rate != null && now <= rate.resetAt && rate.count >= MAX_LOGIN_ATTEMPTS) {
+                        long retry = Math.max(1L, (rate.resetAt - now + 999L) / 1000L);
+                        sendJson(
+                            out,
+                            429,
+                            "{\"error\":\"Too many failed password attempts. Try again in " + retry + "s.\"}",
+                            keepAlive
+                        );
+                        if (!keepAlive) break;
+                        continue;
+                    }
+
+                    JSONObject jsonBody = new JSONObject(body.isEmpty() ? "{}" : body);
+                    String password = jsonBody.optString("password", "");
+                    if (!verifyPassword(password)) {
+                        recordFailedAttempt(remoteIp);
+                        sendJson(out, 401, "{\"error\":\"Incorrect local network password\"}", keepAlive);
+                        if (!keepAlive) break;
+                        continue;
+                    }
+
+                    rateLimits.remove(remoteIp);
+                    String token = createToken();
+                    String ua = headers.getOrDefault("user-agent", "LAN Browser");
+                    if (ua.length() > 120) ua = ua.substring(0, 120);
+                    sessions.put(token, new SessionInfo(remoteIp, ua, now, now + TOKEN_TTL_MS));
+
                     JSONObject res = new JSONObject();
+                    res.put("token", token);
+                    res.put("role", "CLIENT");
                     res.put("workspace", new JSONObject(workspaceJson));
                     res.put("version", workspaceVersion.get());
-                    sendJson(out, 200, res.toString());
-                    return;
+                    sendJson(out, 200, res.toString(), keepAlive);
+                    if (!keepAlive) break;
+                    continue;
                 }
-                if (method.equals("PUT")) {
-                    JSONObject reqObj = new JSONObject(body.isEmpty() ? "{}" : body);
-                    JSONObject wsObj = reqObj.has("workspace")
-                        ? reqObj.getJSONObject("workspace")
-                        : reqObj;
-                    if (!wsObj.has("notes") || !wsObj.has("notebooks") || !wsObj.has("tags")) {
-                        sendJson(out, 400, "{\"error\":\"Invalid workspace payload\"}");
-                        return;
+
+                if (reqPath.equals("/api/lan/logout") && method.equals("POST")) {
+                    String token = extractBearerToken(headers);
+                    if (token != null) sessions.remove(token);
+                    sendJson(out, 200, "{\"ok\":true}", keepAlive);
+                    if (!keepAlive) break;
+                    continue;
+                }
+
+                if (reqPath.equals("/api/lan/workspace")) {
+                    String token = authenticateRequest(headers);
+                    if (token == null) {
+                        sendJson(out, 401, "{\"error\":\"Authentication required\"}", keepAlive);
+                        if (!keepAlive) break;
+                        continue;
                     }
-                    String updated = wsObj.toString();
-                    this.workspaceJson = updated;
-                    int nextV = this.workspaceVersion.incrementAndGet();
+                    if (method.equals("GET")) {
+                        JSONObject res = new JSONObject();
+                        res.put("workspace", new JSONObject(workspaceJson));
+                        res.put("version", workspaceVersion.get());
+                        sendJson(out, 200, res.toString(), keepAlive);
+                        if (!keepAlive) break;
+                        continue;
+                    }
+                    if (method.equals("PUT")) {
+                        JSONObject reqObj = new JSONObject(body.isEmpty() ? "{}" : body);
+                        JSONObject wsObj = reqObj.has("workspace")
+                            ? reqObj.getJSONObject("workspace")
+                            : reqObj;
+                        if (!wsObj.has("notes") || !wsObj.has("notebooks") || !wsObj.has("tags")) {
+                            sendJson(out, 400, "{\"error\":\"Invalid workspace payload\"}", keepAlive);
+                            if (!keepAlive) break;
+                            continue;
+                        }
+                        String updated = wsObj.toString();
+                        this.workspaceJson = updated;
+                        int nextV = this.workspaceVersion.incrementAndGet();
 
-                    JSObject event = new JSObject();
-                    event.put("workspaceJson", updated);
-                    event.put("version", nextV);
-                    notifyListeners("workspaceUpdated", event);
+                        JSObject event = new JSObject();
+                        event.put("workspaceJson", updated);
+                        event.put("version", nextV);
+                        notifyListeners("workspaceUpdated", event);
 
-                    JSONObject res = new JSONObject();
-                    res.put("ok", true);
-                    res.put("version", nextV);
-                    sendJson(out, 200, res.toString());
-                    return;
+                        JSONObject res = new JSONObject();
+                        res.put("ok", true);
+                        res.put("version", nextV);
+                        sendJson(out, 200, res.toString(), keepAlive);
+                        if (!keepAlive) break;
+                        continue;
+                    }
                 }
-            }
 
-            if (reqPath.startsWith("/api/")) {
-                sendJson(out, 404, "{\"error\":\"Not found\"}");
-                return;
-            }
+                if (reqPath.startsWith("/api/")) {
+                    sendJson(out, 404, "{\"error\":\"Not found\"}", keepAlive);
+                    if (!keepAlive) break;
+                    continue;
+                }
 
-            if (!method.equals("GET") && !method.equals("HEAD")) {
-                sendJson(out, 405, "{\"error\":\"Method not allowed\"}");
-                return;
-            }
+                if (!method.equals("GET") && !method.equals("HEAD")) {
+                    sendJson(out, 405, "{\"error\":\"Method not allowed\"}", keepAlive);
+                    if (!keepAlive) break;
+                    continue;
+                }
 
-            serveAsset(out, reqPath, method.equals("HEAD"));
+                serveAsset(out, reqPath, method.equals("HEAD"), keepAlive);
+                if (!keepAlive) break;
+            }
+            try {
+                out.flush();
+                s.shutdownOutput();
+            } catch (Exception ignored) {
+            }
         } catch (Exception ignored) {
         }
     }
 
-    private void serveAsset(OutputStream out, String reqPath, boolean headOnly) throws IOException {
+    private boolean hasStaticAssetExtension(String rel) {
+        String lower = rel.toLowerCase(Locale.ROOT);
+        return lower.endsWith(".css")
+            || lower.endsWith(".js")
+            || lower.endsWith(".mjs")
+            || lower.endsWith(".png")
+            || lower.endsWith(".jpg")
+            || lower.endsWith(".jpeg")
+            || lower.endsWith(".svg")
+            || lower.endsWith(".webp")
+            || lower.endsWith(".ico")
+            || lower.endsWith(".woff2")
+            || lower.endsWith(".woff")
+            || lower.endsWith(".json")
+            || lower.endsWith(".map");
+    }
+
+    private void serveAsset(OutputStream out, String reqPath, boolean headOnly, boolean keepAlive)
+        throws IOException {
         String decoded;
         try {
             decoded = URLDecoder.decode(reqPath, StandardCharsets.UTF_8.name());
         } catch (Exception e) {
-            sendText(out, 400, "Bad Request");
+            sendText(out, 400, "Bad Request", false);
             return;
         }
 
         if (decoded.contains("..") || decoded.contains("\\") || decoded.indexOf('\0') >= 0) {
-            sendText(out, 403, "Forbidden");
+            sendText(out, 403, "Forbidden", false);
             return;
         }
 
-        String rel = decoded.startsWith("/") ? decoded.substring(1) : decoded;
+        String rel = decoded.replaceFirst("^/+", "");
         if (rel.isEmpty()) rel = "index.html";
 
         AssetManager assets = getContext().getAssets();
         byte[] data = readAssetBytes(assets, "public/" + rel);
         String resolvedRel = rel;
         if (data == null) {
+            if (hasStaticAssetExtension(rel)) {
+                sendText(out, 404, "Not Found", keepAlive);
+                return;
+            }
             data = readAssetBytes(assets, "public/index.html");
             resolvedRel = "index.html";
         }
         if (data == null) {
-            sendText(out, 404, "Not Found");
+            sendText(out, 404, "Not Found", keepAlive);
             return;
         }
 
         String mime = guessMimeType(resolvedRel);
+        String cache = resolvedRel.startsWith("assets/")
+            ? "public, max-age=300"
+            : "no-store";
+        String conn = keepAlive ? "keep-alive\r\nKeep-Alive: timeout=5, max=100" : "close";
         String header =
             "HTTP/1.1 200 OK\r\n"
                 + "Content-Type: " + mime + "\r\n"
                 + "Content-Length: " + data.length + "\r\n"
-                + "Cache-Control: no-store\r\n"
-                + "Connection: close\r\n\r\n";
+                + "Cache-Control: " + cache + "\r\n"
+                + "Access-Control-Allow-Origin: *\r\n"
+                + "X-Content-Type-Options: nosniff\r\n"
+                + "Connection: " + conn + "\r\n\r\n";
         out.write(header.getBytes(StandardCharsets.ISO_8859_1));
         if (!headOnly) {
             out.write(data);
@@ -462,7 +564,7 @@ public class LocalNetworkPlugin extends Plugin {
     private byte[] readAssetBytes(AssetManager assets, String path) {
         try (InputStream is = assets.open(path);
              ByteArrayOutputStream buffer = new ByteArrayOutputStream()) {
-            byte[] chunk = new byte[8192];
+            byte[] chunk = new byte[16384];
             int n;
             while ((n = is.read(chunk)) != -1) {
                 buffer.write(chunk, 0, n);
@@ -488,27 +590,44 @@ public class LocalNetworkPlugin extends Plugin {
         return "application/octet-stream";
     }
 
-    private void sendJson(OutputStream out, int code, String json) throws IOException {
+    private void sendEmpty(OutputStream out, int code, String reason, boolean keepAlive) throws IOException {
+        String conn = keepAlive ? "keep-alive\r\nKeep-Alive: timeout=5, max=100" : "close";
+        String header =
+            "HTTP/1.1 " + code + " " + reason + "\r\n"
+                + "Access-Control-Allow-Origin: *\r\n"
+                + "Access-Control-Allow-Methods: GET, POST, PUT, OPTIONS\r\n"
+                + "Access-Control-Allow-Headers: Content-Type, Authorization\r\n"
+                + "Content-Length: 0\r\n"
+                + "Connection: " + conn + "\r\n\r\n";
+        out.write(header.getBytes(StandardCharsets.ISO_8859_1));
+        out.flush();
+    }
+
+    private void sendJson(OutputStream out, int code, String json, boolean keepAlive) throws IOException {
         byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
         String reason = code == 200 ? "OK" : (code == 401 ? "Unauthorized" : (code == 429 ? "Too Many Requests" : "Error"));
+        String conn = keepAlive ? "keep-alive\r\nKeep-Alive: timeout=5, max=100" : "close";
         String header =
             "HTTP/1.1 " + code + " " + reason + "\r\n"
                 + "Content-Type: application/json; charset=utf-8\r\n"
                 + "Content-Length: " + bytes.length + "\r\n"
                 + "Cache-Control: no-store\r\n"
-                + "Connection: close\r\n\r\n";
+                + "Access-Control-Allow-Origin: *\r\n"
+                + "Connection: " + conn + "\r\n\r\n";
         out.write(header.getBytes(StandardCharsets.ISO_8859_1));
         out.write(bytes);
         out.flush();
     }
 
-    private void sendText(OutputStream out, int code, String text) throws IOException {
+    private void sendText(OutputStream out, int code, String text, boolean keepAlive) throws IOException {
         byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+        String reason = code == 404 ? "Not Found" : "Error";
+        String conn = keepAlive ? "keep-alive\r\nKeep-Alive: timeout=5, max=100" : "close";
         String header =
-            "HTTP/1.1 " + code + " Error\r\n"
+            "HTTP/1.1 " + code + " " + reason + "\r\n"
                 + "Content-Type: text/plain; charset=utf-8\r\n"
                 + "Content-Length: " + bytes.length + "\r\n"
-                + "Connection: close\r\n\r\n";
+                + "Connection: " + conn + "\r\n\r\n";
         out.write(header.getBytes(StandardCharsets.ISO_8859_1));
         out.write(bytes);
         out.flush();
@@ -589,20 +708,36 @@ public class LocalNetworkPlugin extends Plugin {
     }
 
     private List<String> getLocalLanUrls(int port) {
-        List<String> urls = new ArrayList<>();
+        List<String> preferred = new ArrayList<>();
+        List<String> fallback = new ArrayList<>();
         try {
             Enumeration<NetworkInterface> ifaces = NetworkInterface.getNetworkInterfaces();
             while (ifaces != null && ifaces.hasMoreElements()) {
                 NetworkInterface iface = ifaces.nextElement();
-                if (!iface.isUp() || iface.isLoopback()) continue;
+                if (!iface.isUp() || iface.isLoopback() || iface.isVirtual()) continue;
+                String name = iface.getName() != null ? iface.getName().toLowerCase(Locale.ROOT) : "";
+                if (name.startsWith("rmnet") || name.startsWith("ccmni") || name.startsWith("tun")
+                    || name.startsWith("tap") || name.startsWith("ppp") || name.startsWith("dummy")
+                    || name.startsWith("v4-") || name.startsWith("clat") || name.startsWith("ipsec")) {
+                    continue;
+                }
                 for (InetAddress addr : Collections.list(iface.getInetAddresses())) {
                     if (addr instanceof Inet4Address && !addr.isLoopbackAddress() && addr.isSiteLocalAddress()) {
-                        urls.add("http://" + addr.getHostAddress() + ":" + port);
+                        String host = addr.getHostAddress();
+                        if (host.startsWith("169.254.")) continue;
+                        String url = "http://" + host + ":" + port;
+                        if (name.startsWith("wlan") || name.startsWith("ap") || host.startsWith("192.168.")) {
+                            preferred.add(url);
+                        } else {
+                            fallback.add(url);
+                        }
                     }
                 }
             }
         } catch (Exception ignored) {
         }
+        List<String> urls = new ArrayList<>(preferred);
+        urls.addAll(fallback);
         return urls;
     }
 

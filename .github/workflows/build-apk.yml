@@ -59,7 +59,7 @@ jobs:
           cp capacitor-plugins/LocalNetworkPlugin.java android/app/src/main/java/com/inkpad/notes/LocalNetworkPlugin.java
           cp capacitor-plugins/MainActivity.java android/app/src/main/java/com/inkpad/notes/MainActivity.java
           if ! grep -q "ACCESS_WIFI_STATE" android/app/src/main/AndroidManifest.xml; then
-            sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />|' android/app/src/main/AndroidManifest.xml
+            sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />|' android/app/src/main/AndroidManifest.xml
           fi
           npx capacitor-assets generate --android --iconBackgroundColor '#18132B' --iconBackgroundColorDark '#18132B' --splashBackgroundColor '#18132B' --splashBackgroundColorDark '#18132B'
           if [ -f android/app/src/main/res/values/ic_launcher_background.xml ]; then
